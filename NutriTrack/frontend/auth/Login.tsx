@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
+import { authService } from '../services/authService';
 
 interface LoginProps {
-  onLogin: (email: string, password: string) => void;
+  onLogin: (email: string, password: string, name: string, plan: 'free' | 'pro' | 'premium') => void;
   onNavigateToSignup: () => void;
   onBack?: () => void;
 }
@@ -17,15 +18,30 @@ export function Login({ onLogin, onNavigateToSignup, onBack }: LoginProps) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async () => {
+    // Basic validation
+    if (!email || !password) {
+      setError('Please enter both email and password');
+      return;
+    }
+
     setLoading(true);
+    setError('');
     
-    // Simulate API call
+    // Check against hardcoded credentials
+    const result = authService.login(email, password);
+    
     setTimeout(() => {
-      onLogin(email, password);
       setLoading(false);
-    }, 1000);
+      
+      if (result.success && result.user) {
+        onLogin(email, password, result.user.name, result.user.plan);
+      } else {
+        setError(result.message || 'Invalid credentials');
+      }
+    }, 500);
   };
 
   return (
@@ -72,7 +88,10 @@ export function Login({ onLogin, onNavigateToSignup, onBack }: LoginProps) {
                   <Input
                     placeholder="you@example.com"
                     value={email}
-                    onChangeText={setEmail}
+                    onChangeText={(text) => {
+                      setEmail(text);
+                      setError('');
+                    }}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     style={styles.inputWithIcon}
@@ -92,12 +111,22 @@ export function Login({ onLogin, onNavigateToSignup, onBack }: LoginProps) {
                   <Input
                     placeholder="Enter your password"
                     value={password}
-                    onChangeText={setPassword}
+                    onChangeText={(text) => {
+                      setPassword(text);
+                      setError('');
+                    }}
                     secureTextEntry
                     style={styles.inputWithIcon}
                   />
                 </View>
               </View>
+
+              {error && (
+                <View style={styles.errorContainer}>
+                  <Ionicons name="alert-circle-outline" size={16} color="#d4183d" />
+                  <Text style={styles.errorText}>{error}</Text>
+                </View>
+              )}
 
               <View style={styles.options}>
                 <TouchableOpacity 
@@ -137,6 +166,13 @@ export function Login({ onLogin, onNavigateToSignup, onBack }: LoginProps) {
           <Text style={styles.terms}>
             By signing in, you agree to our Terms of Service and Privacy Policy
           </Text>
+          
+          <View style={styles.testCredentials}>
+            <Text style={styles.testCredentialsTitle}>Test Credentials:</Text>
+            <Text style={styles.testCredentialsText}>test@nutritrack.com / password123</Text>
+            <Text style={styles.testCredentialsText}>demo@nutritrack.com / demo123</Text>
+            <Text style={styles.testCredentialsText}>admin@nutritrack.com / admin123</Text>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -269,5 +305,38 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#717182',
     marginTop: 24,
+  },
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 6,
+    padding: 12,
+    marginBottom: 16,
+  },
+  errorText: {
+    fontSize: 14,
+    color: '#d4183d',
+    flex: 1,
+  },
+  testCredentials: {
+    marginTop: 24,
+    padding: 16,
+    backgroundColor: '#f3f4f6',
+    borderRadius: 8,
+  },
+  testCredentialsTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#030213',
+    marginBottom: 8,
+  },
+  testCredentialsText: {
+    fontSize: 12,
+    color: '#717182',
+    marginBottom: 4,
   },
 });

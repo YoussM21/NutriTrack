@@ -7,6 +7,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
 import { cn } from '../components/ui/utils';
+import { authService } from '../services/authService';
 
 interface SignupProps {
   onSignup: (email: string, password: string, name: string, plan: 'free' | 'pro' | 'premium') => void;
@@ -35,19 +36,40 @@ export function Signup({ onSignup, onNavigateToLogin, onBack }: SignupProps) {
   const [name, setName] = useState('');
   const [selectedPlan, setSelectedPlan] = useState<PlanType>('free');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleAccountSubmit = () => {
+    // Basic validation
+    if (!name || !email || !password) {
+      setError('Please fill in all fields');
+      return;
+    }
+
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters');
+      return;
+    }
+
+    setError('');
     setStep('subscription');
   };
 
   const handleSubscriptionSubmit = () => {
     setLoading(true);
+    setError('');
     
-    // Simulate API call
+    // Check against hardcoded auth service
+    const result = authService.signup(email, password, name, selectedPlan);
+    
     setTimeout(() => {
-      onSignup(email, password, name, selectedPlan);
       setLoading(false);
-    }, 1000);
+      
+      if (result.success) {
+        onSignup(email, password, name, selectedPlan);
+      } else {
+        setError(result.message || 'Signup failed');
+      }
+    }, 500);
   };
 
   const plans: Plan[] = [
@@ -149,7 +171,10 @@ export function Signup({ onSignup, onNavigateToLogin, onBack }: SignupProps) {
                     <Input
                       placeholder="John Doe"
                       value={name}
-                      onChangeText={setName}
+                      onChangeText={(text) => {
+                        setName(text);
+                        setError('');
+                      }}
                       autoCapitalize="words"
                       style={styles.inputWithIcon}
                     />
@@ -168,7 +193,10 @@ export function Signup({ onSignup, onNavigateToLogin, onBack }: SignupProps) {
                     <Input
                       placeholder="you@example.com"
                       value={email}
-                      onChangeText={setEmail}
+                      onChangeText={(text) => {
+                        setEmail(text);
+                        setError('');
+                      }}
                       keyboardType="email-address"
                       autoCapitalize="none"
                       style={styles.inputWithIcon}
@@ -188,7 +216,10 @@ export function Signup({ onSignup, onNavigateToLogin, onBack }: SignupProps) {
                     <Input
                       placeholder="Create a strong password"
                       value={password}
-                      onChangeText={setPassword}
+                      onChangeText={(text) => {
+                        setPassword(text);
+                        setError('');
+                      }}
                       secureTextEntry
                       style={styles.inputWithIcon}
                     />
@@ -197,6 +228,13 @@ export function Signup({ onSignup, onNavigateToLogin, onBack }: SignupProps) {
                     Must be at least 8 characters
                   </Text>
                 </View>
+
+                {error && (
+                  <View style={styles.errorContainer}>
+                    <Ionicons name="alert-circle-outline" size={16} color="#d4183d" />
+                    <Text style={styles.errorText}>{error}</Text>
+                  </View>
+                )}
 
                 <Button 
                   onPress={handleAccountSubmit}
@@ -315,6 +353,13 @@ export function Signup({ onSignup, onNavigateToLogin, onBack }: SignupProps) {
               </View>
             </View>
           </Card>
+
+          {error && (
+            <View style={styles.errorContainer}>
+              <Ionicons name="alert-circle-outline" size={16} color="#d4183d" />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
 
           <View style={styles.submitContainer}>
             <Button
@@ -555,5 +600,21 @@ const styles = StyleSheet.create({
   },
   finalSubmitButton: {
     minWidth: 256,
+  },
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 6,
+    padding: 12,
+    marginBottom: 16,
+  },
+  errorText: {
+    fontSize: 14,
+    color: '#d4183d',
+    flex: 1,
   },
 });
