@@ -1,75 +1,254 @@
-"use client";
-
 import * as React from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react@0.487.0";
-import { DayPicker } from "react-day-picker@8.10.1";
-
+import { View, Text, TouchableOpacity, StyleSheet, ViewStyle } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { cn } from "./utils";
-import { buttonVariants } from "./button";
 
-function Calendar({
-  className,
-  classNames,
-  showOutsideDays = true,
-  ...props
-}: React.ComponentProps<typeof DayPicker>) {
+interface CalendarProps {
+  mode?: "single" | "range";
+  selected?: Date;
+  onSelect?: (date: Date | undefined) => void;
+  disabled?: (date: Date) => boolean;
+  modifiers?: {
+    hasMeals?: (date: Date) => boolean;
+  };
+  modifiersStyles?: {
+    hasMeals?: ViewStyle;
+  };
+  initialFocus?: boolean;
+  style?: ViewStyle;
+  className?: string;
+}
+
+export function Calendar({
+  mode = "single",
+  selected,
+  onSelect,
+  disabled,
+  modifiers,
+  modifiersStyles,
+  style,
+}: CalendarProps) {
+  const [currentMonth, setCurrentMonth] = React.useState(
+    selected ? new Date(selected.getFullYear(), selected.getMonth(), 1) : new Date()
+  );
+
+  const today = new Date();
+  const year = currentMonth.getFullYear();
+  const month = currentMonth.getMonth();
+
+  // Get first day of month and number of days
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const daysInMonth = lastDay.getDate();
+  const startingDayOfWeek = firstDay.getDay();
+
+  // Generate calendar days
+  const days: (Date | null)[] = [];
+  
+  // Add empty cells for days before the first day of the month
+  for (let i = 0; i < startingDayOfWeek; i++) {
+    days.push(null);
+  }
+  
+  // Add all days of the month
+  for (let day = 1; day <= daysInMonth; day++) {
+    days.push(new Date(year, month, day));
+  }
+
+  const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  const goToPreviousMonth = () => {
+    setCurrentMonth(new Date(year, month - 1, 1));
+  };
+
+  const goToNextMonth = () => {
+    setCurrentMonth(new Date(year, month + 1, 1));
+  };
+
+  const isSelected = (date: Date) => {
+    if (!selected || !date) return false;
+    return (
+      date.getDate() === selected.getDate() &&
+      date.getMonth() === selected.getMonth() &&
+      date.getFullYear() === selected.getFullYear()
+    );
+  };
+
+  const isToday = (date: Date) => {
+    if (!date) return false;
+    return (
+      date.getDate() === today.getDate() &&
+      date.getMonth() === today.getMonth() &&
+      date.getFullYear() === today.getFullYear()
+    );
+  };
+
+  const isDisabled = (date: Date) => {
+    if (!date) return false;
+    if (disabled) return disabled(date);
+    return date > today;
+  };
+
+  const hasMeals = (date: Date) => {
+    if (!date || !modifiers?.hasMeals) return false;
+    return modifiers.hasMeals(date);
+  };
+
+  const handleDateSelect = (date: Date | null) => {
+    if (!date || isDisabled(date)) return;
+    onSelect?.(date);
+  };
+
+  const monthName = currentMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
   return (
-    <DayPicker
-      showOutsideDays={showOutsideDays}
-      className={cn("p-3", className)}
-      classNames={{
-        months: "flex flex-col sm:flex-row gap-2",
-        month: "flex flex-col gap-4",
-        caption: "flex justify-center pt-1 relative items-center w-full",
-        caption_label: "text-sm font-medium",
-        nav: "flex items-center gap-1",
-        nav_button: cn(
-          buttonVariants({ variant: "outline" }),
-          "size-7 bg-transparent p-0 opacity-50 hover:opacity-100",
-        ),
-        nav_button_previous: "absolute left-1",
-        nav_button_next: "absolute right-1",
-        table: "w-full border-collapse space-x-1",
-        head_row: "flex",
-        head_cell:
-          "text-muted-foreground rounded-md w-8 font-normal text-[0.8rem]",
-        row: "flex w-full mt-2",
-        cell: cn(
-          "relative p-0 text-center text-sm focus-within:relative focus-within:z-20 [&:has([aria-selected])]:bg-accent [&:has([aria-selected].day-range-end)]:rounded-r-md",
-          props.mode === "range"
-            ? "[&:has(>.day-range-end)]:rounded-r-md [&:has(>.day-range-start)]:rounded-l-md first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md"
-            : "[&:has([aria-selected])]:rounded-md",
-        ),
-        day: cn(
-          buttonVariants({ variant: "ghost" }),
-          "size-8 p-0 font-normal aria-selected:opacity-100",
-        ),
-        day_range_start:
-          "day-range-start aria-selected:bg-primary aria-selected:text-primary-foreground",
-        day_range_end:
-          "day-range-end aria-selected:bg-primary aria-selected:text-primary-foreground",
-        day_selected:
-          "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
-        day_today: "bg-accent text-accent-foreground",
-        day_outside:
-          "day-outside text-muted-foreground aria-selected:text-muted-foreground",
-        day_disabled: "text-muted-foreground opacity-50",
-        day_range_middle:
-          "aria-selected:bg-accent aria-selected:text-accent-foreground",
-        day_hidden: "invisible",
-        ...classNames,
-      }}
-      components={{
-        IconLeft: ({ className, ...props }) => (
-          <ChevronLeft className={cn("size-4", className)} {...props} />
-        ),
-        IconRight: ({ className, ...props }) => (
-          <ChevronRight className={cn("size-4", className)} {...props} />
-        ),
-      }}
-      {...props}
-    />
+    <View style={[styles.container, style]}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={goToPreviousMonth} style={styles.navButton} activeOpacity={0.7}>
+          <Ionicons name="chevron-back" size={16} color="#030213" />
+        </TouchableOpacity>
+        <Text style={styles.monthLabel}>{monthName}</Text>
+        <TouchableOpacity onPress={goToNextMonth} style={styles.navButton} activeOpacity={0.7}>
+          <Ionicons name="chevron-forward" size={16} color="#030213" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Week day headers */}
+      <View style={styles.weekRow}>
+        {weekDays.map((day) => (
+          <View key={day} style={styles.weekDayCell}>
+            <Text style={styles.weekDayText}>{day}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Calendar grid */}
+      <View style={styles.calendarGrid}>
+        {days.map((date, index) => {
+          if (!date) {
+            return <View key={`empty-${index}`} style={styles.dayCell} />;
+          }
+
+          const selectedStyle = isSelected(date) ? styles.daySelected : {};
+          const todayStyle = isToday(date) ? styles.dayToday : {};
+          const disabledStyle = isDisabled(date) ? styles.dayDisabled : {};
+          const hasMealsStyle = hasMeals(date) ? modifiersStyles?.hasMeals || styles.dayHasMeals : {};
+
+          return (
+            <TouchableOpacity
+              key={date.toISOString()}
+              onPress={() => handleDateSelect(date)}
+              disabled={isDisabled(date)}
+              style={[
+                styles.dayCell,
+                selectedStyle,
+                todayStyle,
+                disabledStyle,
+                hasMealsStyle,
+              ]}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.dayText,
+                  isSelected(date) && styles.dayTextSelected,
+                  isToday(date) && !isSelected(date) && styles.dayTextToday,
+                  isDisabled(date) && styles.dayTextDisabled,
+                  hasMeals(date) && styles.dayTextHasMeals,
+                ]}
+              >
+                {date.getDate()}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
-export { Calendar };
+const styles = StyleSheet.create({
+  container: {
+    padding: 12,
+    backgroundColor: "#ffffff",
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  navButton: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#ececf0",
+  },
+  monthLabel: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#030213",
+  },
+  weekRow: {
+    flexDirection: "row",
+    marginBottom: 8,
+  },
+  weekDayCell: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 4,
+  },
+  weekDayText: {
+    fontSize: 12,
+    color: "#717182",
+    fontWeight: "400",
+  },
+  calendarGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  dayCell: {
+    width: "14.28%",
+    aspectRatio: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 6,
+    marginVertical: 2,
+  },
+  dayText: {
+    fontSize: 14,
+    color: "#030213",
+    fontWeight: "400",
+  },
+  daySelected: {
+    backgroundColor: "#030213",
+  },
+  dayTextSelected: {
+    color: "#ffffff",
+    fontWeight: "600",
+  },
+  dayToday: {
+    backgroundColor: "#ececf0",
+  },
+  dayTextToday: {
+    color: "#030213",
+    fontWeight: "500",
+  },
+  dayDisabled: {
+    opacity: 0.5,
+  },
+  dayTextDisabled: {
+    color: "#717182",
+  },
+  dayHasMeals: {
+    // Additional styling for days with meals
+  },
+  dayTextHasMeals: {
+    fontWeight: "600",
+    textDecorationLine: "underline",
+  },
+});
