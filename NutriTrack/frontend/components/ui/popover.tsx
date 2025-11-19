@@ -1,51 +1,167 @@
-"use client";
-
 import * as React from "react";
-import * as PopoverPrimitive from "@radix-ui/react-popover@1.1.6";
-
+import { View, Modal, TouchableOpacity, StyleSheet, ViewStyle, Dimensions, TouchableWithoutFeedback } from "react-native";
 import { cn } from "./utils";
 
-function Popover({
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />;
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+interface PopoverProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: React.ReactNode;
+}
+
+const PopoverContext = React.createContext<{
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}>({});
+
+function Popover({ open, onOpenChange, children }: PopoverProps) {
+  return (
+    <PopoverContext.Provider value={{ open, onOpenChange }}>
+      <View>
+        {React.Children.map(children, (child) => {
+          if (React.isValidElement(child)) {
+            return React.cloneElement(child as React.ReactElement<any>, {
+              open,
+              onOpenChange,
+            });
+          }
+          return child;
+        })}
+      </View>
+    </PopoverContext.Provider>
+  );
+}
+
+interface PopoverTriggerProps {
+  asChild?: boolean;
+  children: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const PopoverTrigger = React.forwardRef<
-  React.ElementRef<typeof PopoverPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Trigger>
->((props, ref) => {
-  return <PopoverPrimitive.Trigger ref={ref} data-slot="popover-trigger" {...props} />;
+  View,
+  PopoverTriggerProps
+>(({ asChild, children, open, onOpenChange }, ref) => {
+  const context = React.useContext(PopoverContext);
+  const isOpen = open ?? context.open;
+  const handleOpenChange = onOpenChange ?? context.onOpenChange;
+
+  const handlePress = () => {
+    handleOpenChange?.(!isOpen);
+  };
+
+  if (asChild && React.isValidElement(children)) {
+    return React.cloneElement(children as React.ReactElement<any>, {
+      onPress: handlePress,
+      ref,
+    });
+  }
+
+  return (
+    <TouchableOpacity onPress={handlePress} ref={ref as any} activeOpacity={0.7}>
+      {children}
+    </TouchableOpacity>
+  );
 });
 
-PopoverTrigger.displayName = PopoverPrimitive.Trigger.displayName;
+PopoverTrigger.displayName = "PopoverTrigger";
+
+interface PopoverContentProps {
+  className?: string;
+  align?: "start" | "center" | "end";
+  sideOffset?: number;
+  children: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  style?: ViewStyle;
+}
 
 function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+  children,
+  open,
+  onOpenChange,
+  style,
+}: PopoverContentProps) {
+  const context = React.useContext(PopoverContext);
+  const isOpen = open ?? context.open;
+  const handleOpenChange = onOpenChange ?? context.onOpenChange;
+
+  if (!isOpen) return null;
+
   return (
-    <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-        data-slot="popover-content"
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(
-          "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border p-4 shadow-md outline-hidden",
-          className,
-        )}
-        {...props}
-      />
-    </PopoverPrimitive.Portal>
+    <Modal
+      visible={open}
+      transparent={true}
+      animationType="fade"
+      onRequestClose={() => handleOpenChange?.(false)}
+    >
+      <TouchableWithoutFeedback onPress={() => handleOpenChange?.(false)}>
+        <View style={styles.overlay}>
+          <TouchableWithoutFeedback>
+            <View
+              style={[
+                styles.content,
+                align === "start" && styles.contentAlignStart,
+                align === "end" && styles.contentAlignEnd,
+                { marginTop: sideOffset },
+                style,
+                className && cn(className),
+              ]}
+            >
+              {children}
+            </View>
+          </TouchableWithoutFeedback>
+        </View>
+      </TouchableWithoutFeedback>
+    </Modal>
   );
 }
 
-function PopoverAnchor({
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Anchor>) {
-  return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />;
+interface PopoverAnchorProps {
+  children: React.ReactNode;
+}
+
+function PopoverAnchor({ children }: PopoverAnchorProps) {
+  return <View>{children}</View>;
 }
 
 export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor };
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  content: {
+    backgroundColor: "#ffffff",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#ececf0",
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 8,
+    minWidth: 200,
+    maxWidth: SCREEN_WIDTH - 32,
+  },
+  contentAlignStart: {
+    alignSelf: "flex-start",
+    marginLeft: 16,
+  },
+  contentAlignEnd: {
+    alignSelf: "flex-end",
+    marginRight: 16,
+  },
+});

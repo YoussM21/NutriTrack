@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
-import { Check, Edit2, Trash2 } from 'lucide-react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -91,16 +91,16 @@ export function FoodDetectionResults({
                     style={styles.iconButton}
                   >
                     {editingId === food.id ? (
-                      <Check size={16} color="#000" />
+                      <Ionicons name="checkmark" size={16} color="#000" />
                     ) : (
-                      <Edit2 size={16} color="#000" />
+                      <Ionicons name="create-outline" size={16} color="#000" />
                     )}
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => handleRemove(food.id)}
                     style={styles.iconButton}
                   >
-                    <Trash2 size={16} color="#000" />
+                    <Ionicons name="trash-outline" size={16} color="#000" />
                   </TouchableOpacity>
                 </View>
               </View>

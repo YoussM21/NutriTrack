@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
-import { Check, Edit2, X } from 'lucide-react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -69,7 +69,7 @@ export function MealConfirmation({
               onPress={() => setEditingField(null)}
               style={styles.iconButton}
             >
-              <Check size={16} color="#000" />
+              <Ionicons name="checkmark" size={16} color="#000" />
             </TouchableOpacity>
           </>
         ) : (
@@ -82,7 +82,7 @@ export function MealConfirmation({
               onPress={() => setEditingField(field)}
               style={styles.iconButton}
             >
-              <Edit2 size={16} color="#000" />
+              <Ionicons name="create-outline" size={16} color="#000" />
             </TouchableOpacity>
           </>
         )}
@@ -101,7 +101,7 @@ export function MealConfirmation({
             </Text>
           </View>
           <TouchableOpacity onPress={onCancel} style={styles.closeButton}>
-            <X size={20} color="#000" />
+            <Ionicons name="close" size={20} color="#000" />
           </TouchableOpacity>
         </View>
 
@@ -173,7 +173,7 @@ export function MealConfirmation({
         <View style={styles.flex1}>
           <Button onPress={handleConfirm}>
             <View style={styles.buttonContent}>
-              <Check size={16} color="#FFF" />
+              <Ionicons name="checkmark" size={16} color="#FFF" />
               <Text style={styles.buttonText}>Confirm & Add</Text>
             </View>
           </Button>

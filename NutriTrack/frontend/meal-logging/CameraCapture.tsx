@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet, Alert } from 'react-native';
-import { Camera, Upload, X, Scan } from 'lucide-react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -68,11 +68,11 @@ export function CameraCapture({ onImageCaptured, onBarcodeMode, onCancel }: Came
       {!preview ? (
         <>
           <View style={styles.captureArea}>
-            <Camera size={64} color="#9CA3AF" />
+            <Ionicons name="camera" size={64} color="#9CA3AF" />
             <Text style={styles.captureText}>Capture your meal</Text>
             <Button onPress={handleTakePhoto}>
               <View style={styles.buttonContent}>
-                <Camera size={16} color="#FFF" />
+                <Ionicons name="camera" size={16} color="#FFF" />
                 <Text style={styles.buttonText}>Take Photo</Text>
               </View>
             </Button>
@@ -87,7 +87,7 @@ export function CameraCapture({ onImageCaptured, onBarcodeMode, onCancel }: Came
           <View style={styles.buttonGroup}>
             <Button variant="outline" onPress={handleUploadImage}>
               <View style={styles.buttonContent}>
-                <Upload size={16} color="#000" />
+                <Ionicons name="cloud-upload-outline" size={16} color="#000" />
                 <Text style={styles.outlineButtonText}>Upload Image</Text>
               </View>
             </Button>
@@ -95,7 +95,7 @@ export function CameraCapture({ onImageCaptured, onBarcodeMode, onCancel }: Came
             {onBarcodeMode && (
               <Button variant="outline" onPress={onBarcodeMode}>
                 <View style={styles.buttonContent}>
-                  <Scan size={16} color="#000" />
+                  <Ionicons name="scan-outline" size={16} color="#000" />
                   <Text style={styles.outlineButtonText}>Scan Barcode</Text>
                 </View>
               </Button>
@@ -107,7 +107,7 @@ export function CameraCapture({ onImageCaptured, onBarcodeMode, onCancel }: Came
           <View style={styles.imageContainer}>
             <Image source={{ uri: preview }} style={styles.previewImage} />
             <TouchableOpacity style={styles.closeButton} onPress={handleReset}>
-              <X size={16} color="#000" />
+              <Ionicons name="close" size={16} color="#000" />
             </TouchableOpacity>
           </View>
           <View style={styles.actionButtons}>

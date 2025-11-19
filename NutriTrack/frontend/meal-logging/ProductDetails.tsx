@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
-import { Package, Edit2, Check } from 'lucide-react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -55,7 +55,7 @@ export function ProductDetails({ product, onAddToMeal, onCancel }: ProductDetail
             />
           ) : (
             <View style={styles.productImagePlaceholder}>
-              <Package size={48} color="#9CA3AF" />
+              <Ionicons name="cube-outline" size={48} color="#9CA3AF" />
             </View>
           )}
           
@@ -97,7 +97,7 @@ export function ProductDetails({ product, onAddToMeal, onCancel }: ProductDetail
                   onPress={() => setEditingServings(false)}
                   style={styles.iconButton}
                 >
-                  <Check size={16} color="#000" />
+                  <Ionicons name="checkmark" size={16} color="#000" />
                 </TouchableOpacity>
               </>
             ) : (
@@ -121,7 +121,7 @@ export function ProductDetails({ product, onAddToMeal, onCancel }: ProductDetail
                   onPress={() => setEditingServings(true)}
                   style={styles.iconButton}
                 >
-                  <Edit2 size={16} color="#000" />
+                  <Ionicons name="create-outline" size={16} color="#000" />
                 </TouchableOpacity>
               </>
             )}

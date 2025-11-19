@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
-import { Scan, X, Keyboard } from 'lucide-react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -54,7 +54,7 @@ export function BarcodeScanner({ onBarcodeScanned, onCancel }: BarcodeScannerPro
             }} 
             style={styles.closeButton}
           >
-            <X size={20} color="#000" />
+            <Ionicons name="close" size={20} color="#000" />
           </TouchableOpacity>
         </View>
         <View style={styles.cameraContainer}>
@@ -93,7 +93,7 @@ export function BarcodeScanner({ onBarcodeScanned, onCancel }: BarcodeScannerPro
       <View style={styles.header}>
         <Text style={styles.title}>Scan Barcode</Text>
         <TouchableOpacity onPress={onCancel} style={styles.closeButton}>
-          <X size={20} color="#000" />
+          <Ionicons name="close" size={20} color="#000" />
         </TouchableOpacity>
       </View>
 
@@ -107,7 +107,7 @@ export function BarcodeScanner({ onBarcodeScanned, onCancel }: BarcodeScannerPro
               <View style={[styles.corner, styles.bottomRight]} />
               
               <View style={styles.scannerIcon}>
-                <Scan size={48} color="#9CA3AF" />
+                <Ionicons name="scan-outline" size={48} color="#9CA3AF" />
               </View>
             </View>
             
@@ -118,7 +118,7 @@ export function BarcodeScanner({ onBarcodeScanned, onCancel }: BarcodeScannerPro
 
           <Button onPress={handleRequestPermission}>
             <View style={styles.buttonContent}>
-              <Scan size={16} color="#FFF" />
+              <Ionicons name="scan-outline" size={16} color="#FFF" />
               <Text style={styles.buttonTextWhite}>Use Camera to Scan</Text>
             </View>
           </Button>
@@ -131,7 +131,7 @@ export function BarcodeScanner({ onBarcodeScanned, onCancel }: BarcodeScannerPro
 
           <Button variant="outline" onPress={() => setManualEntry(true)}>
             <View style={styles.buttonContent}>
-              <Keyboard size={16} color="#000" />
+              <Ionicons name="keyboard-outline" size={16} color="#000" />
               <Text style={styles.buttonTextBlack}>Enter Barcode Manually</Text>
             </View>
           </Button>
