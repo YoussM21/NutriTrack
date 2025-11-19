@@ -24,8 +24,8 @@ npm start
 
 ```bash
 cd backend
-npm install
-npm start
+npx expo prebuild
+npx expo start
 ```
 
 ## Features

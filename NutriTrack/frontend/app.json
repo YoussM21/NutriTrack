@@ -12,8 +12,29 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "NutriTrack needs camera access to take meal photos and scan barcodes."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "NutriTrack needs access to your photos to log meals.",
+          "cameraPermission": "NutriTrack needs camera access to take meal photos."
+        }
+      ]
+    ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "NutriTrack needs camera access to take meal photos and scan barcodes.",
+        "NSPhotoLibraryUsageDescription": "NutriTrack needs access to your photo library to select meal images.",
+        "NSPhotoLibraryAddUsageDescription": "NutriTrack needs access to save meal photos.",
+        "NSMicrophoneUsageDescription": "NutriTrack needs microphone access for camera functionality."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -21,7 +42,22 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "com.anonymous.NutriTrack"
     },
     "web": {
       "favicon": "./assets/favicon.png"
