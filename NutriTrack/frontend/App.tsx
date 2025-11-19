@@ -75,37 +75,15 @@ export default function App() {
     imageUrl: 'https://via.placeholder.com/150',
   };
 
-  // Auth Handlers - FIXED: Alert with cancelable: false
-  const handleLogin = (email: string, password: string) => {
-    Alert.alert(
-      'Login Success',
-      `Welcome back! Email: ${email}`,
-      [
-        {
-          text: 'OK',
-          onPress: () => setCurrentScreen('authenticated'),
-        },
-      ],
-      { 
-        cancelable: false  // KEY FIX: User must press OK to dismiss
-      }
-    );
+  // Auth Handlers
+  const handleLogin = (email: string, password: string, name: string, plan: 'free' | 'pro' | 'premium') => {
+    // Login successful - go to dashboard
+    setCurrentScreen('authenticated');
   };
 
   const handleSignup = (email: string, password: string, name: string, plan: 'free' | 'pro' | 'premium') => {
-    Alert.alert(
-      'Signup Success',
-      `Account created!\nName: ${name}\nEmail: ${email}\nPlan: ${plan}`,
-      [
-        {
-          text: 'OK',
-          onPress: () => setCurrentScreen('authenticated'),
-        },
-      ],
-      { 
-        cancelable: false  // KEY FIX: User must press OK to dismiss
-      }
-    );
+    // Signup successful - go to dashboard
+    setCurrentScreen('authenticated');
   };
 
   const handleLogout = () => {
