@@ -61,6 +61,8 @@ export function BarcodeScanner({ onBarcodeScanned, onCancel }: BarcodeScannerPro
           <CameraView
             style={styles.camera}
             facing="back"
+            autofocus="on"
+            enableTorch={false}
             barcodeScannerSettings={{
               barcodeTypes: [
                 'ean13',
@@ -202,9 +204,12 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: 12,
     overflow: 'hidden',
+    minHeight: 300,
   },
   camera: {
     flex: 1,
+    width: '100%',
+    height: '100%',
   },
   scannerOverlay: {
     ...StyleSheet.absoluteFillObject,

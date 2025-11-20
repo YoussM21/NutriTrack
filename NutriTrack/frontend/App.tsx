@@ -109,6 +109,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('log');
   const [isCapturing, setIsCapturing] = useState(false);
   const [isScanningBarcode, setIsScanningBarcode] = useState(false);
+  const [isLookingUpBarcode, setIsLookingUpBarcode] = useState(false);
   const [analyzingImage, setAnalyzingImage] = useState<string | null>(null);
   const [detectedFoods, setDetectedFoods] = useState<DetectedFood[]>([]);
   const [scannedProduct, setScannedProduct] = useState<Product | null>(null);
@@ -283,37 +284,137 @@ export default function App() {
     },
   };
 
-  const lookupBarcode = (barcode: string): Product | null => {
-    // Check our mock database
-    if (mockBarcodeDatabase[barcode]) {
-      return mockBarcodeDatabase[barcode];
+  const lookupBarcode = async (barcode: string): Promise<Product | null> => {
+    try {
+      // First check mock database for testing
+      if (mockBarcodeDatabase[barcode]) {
+        return mockBarcodeDatabase[barcode];
+      }
+
+      // Fetch from Open Food Facts API
+      const response = await fetch(
+        `https://world.openfoodfacts.org/api/v0/product/${barcode}.json`
+      );
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      // Check if product was found
+      if (data.status === 1 && data.product) {
+        const product = data.product;
+        const nutriments = product.nutriments || {};
+
+        // Extract serving size information
+        // Open Food Facts provides both per-100g and per-serving values
+        // Priority: Use per-serving values when available, otherwise calculate from per-100g
+        const servingSize = product.serving_size || product.serving_quantity || '100g';
+        const servingSizeGrams = parseFloat(servingSize.toString().replace(/[^\d.]/g, '')) || 100;
+        const multiplier = servingSizeGrams / 100;
+
+        // Helper function to get nutrient value - prioritize per-serving, fallback to per-100g calculation
+        const getNutrient = (key100g: string, key: string, defaultValue: number = 0): number => {
+          // First, try to get per-serving value (without _100g suffix)
+          // Open Food Facts provides both: proteins_100g (per 100g) and proteins (per serving)
+          if (nutriments[key] !== undefined && nutriments[key] !== null) {
+            return Math.round(nutriments[key] * 10) / 10;
+          }
+          
+          // If no per-serving value, use per-100g value and convert to serving
+          if (nutriments[key100g] !== undefined && nutriments[key100g] !== null) {
+            return Math.round((nutriments[key100g] * multiplier) * 10) / 10;
+          }
+          
+          return defaultValue;
+        };
+
+        // Get product name (try multiple languages)
+        const productName = product.product_name || 
+                           product.product_name_en || 
+                           product.product_name_fr || 
+                           product.abbreviated_product_name ||
+                           'Unknown Product';
+
+        // Get brand
+        const brand = product.brands || 
+                     product.brand || 
+                     product.brands_tags?.[0]?.replace(/_/g, ' ') ||
+                     'Unknown Brand';
+
+        // Get image URL (try multiple image types)
+        const imageUrl = product.image_url || 
+                        product.image_front_url || 
+                        product.image_front_small_url ||
+                        product.image_small_url ||
+                        '';
+
+        // Calculate servings per container if available
+        const quantity = product.quantity || '';
+        const quantityGrams = parseFloat(quantity.replace(/[^\d.]/g, '')) || 0;
+        const servingsPerContainer = quantityGrams > 0 && servingSizeGrams > 0 
+          ? Math.round(quantityGrams / servingSizeGrams) 
+          : 1;
+
+        // Get calories - prioritize per-serving values
+        // Try per-serving kcal first
+        let calories = 0;
+        if (nutriments['energy-kcal'] !== undefined && nutriments['energy-kcal'] !== null) {
+          calories = Math.round(nutriments['energy-kcal']);
+        } else if (nutriments['energy-kcal_100g'] !== undefined && nutriments['energy-kcal_100g'] !== null) {
+          calories = Math.round(nutriments['energy-kcal_100g'] * multiplier);
+        } else {
+          // Try kJ and convert to kcal (1 kcal = 4.184 kJ)
+          if (nutriments['energy-kj'] !== undefined && nutriments['energy-kj'] !== null) {
+            calories = Math.round(nutriments['energy-kj'] / 4.184);
+          } else if (nutriments['energy-kj_100g'] !== undefined && nutriments['energy-kj_100g'] !== null) {
+            calories = Math.round((nutriments['energy-kj_100g'] / 4.184) * multiplier);
+          }
+        }
+
+        // Get sodium - prioritize per-serving values
+        // Open Food Facts: sodium is in mg, salt is in g
+        let sodium = 0;
+        // Try per-serving sodium first (in mg)
+        if (nutriments['sodium'] !== undefined && nutriments['sodium'] !== null) {
+          sodium = Math.round(nutriments['sodium']);
+        } else if (nutriments['sodium_100g'] !== undefined && nutriments['sodium_100g'] !== null) {
+          // Per 100g in mg, convert to serving
+          sodium = Math.round(nutriments['sodium_100g'] * multiplier);
+        } else {
+          // Try salt conversion (salt = sodium * 2.54)
+          if (nutriments['salt'] !== undefined && nutriments['salt'] !== null) {
+            // Per-serving salt in g, convert to sodium in mg
+            sodium = Math.round((nutriments['salt'] / 2.54) * 1000);
+          } else if (nutriments['salt_100g'] !== undefined && nutriments['salt_100g'] !== null) {
+            // Per 100g salt in g, convert to sodium in mg for serving
+            sodium = Math.round((nutriments['salt_100g'] / 2.54) * 1000 * multiplier);
+          }
+        }
+
+        return {
+          barcode: barcode,
+          name: productName,
+          brand: brand,
+          servingSize: servingSize.toString(),
+          servingsPerContainer: servingsPerContainer,
+          calories: Math.round(calories),
+          protein: getNutrient('proteins_100g', 'proteins', 0),
+          carbs: getNutrient('carbohydrates_100g', 'carbohydrates', 0),
+          fat: getNutrient('fat_100g', 'fat', 0),
+          fiber: getNutrient('fiber_100g', 'fiber', 0),
+          sodium: sodium,
+          imageUrl: imageUrl,
+        };
+      } else {
+        // Product not found in database
+        return null;
+      }
+    } catch (error) {
+      console.error('Error fetching product from Open Food Facts:', error);
+      throw error;
     }
-    
-    // Generate a random product for demo purposes
-    const brands = ['HealthyChoice', 'Nature\'s Best', 'FitFoods', 'Organic Valley', 'Pure Life'];
-    const productTypes = [
-      { name: 'Almond Butter', cal: 190, protein: 7, carbs: 7, fat: 16, fiber: 3, serving: '2 tbsp (32g)' },
-      { name: 'Protein Shake', cal: 160, protein: 30, carbs: 5, fat: 3, fiber: 1, serving: '1 bottle (325ml)' },
-      { name: 'Granola', cal: 140, protein: 3, carbs: 24, fat: 4, fiber: 3, serving: '1/3 cup (30g)' },
-      { name: 'Energy Bar', cal: 210, protein: 10, carbs: 26, fat: 8, fiber: 4, serving: '1 bar (55g)' },
-    ];
-    
-    const randomProduct = productTypes[Math.floor(Math.random() * productTypes.length)];
-    const randomBrand = brands[Math.floor(Math.random() * brands.length)];
-    
-    return {
-      barcode,
-      name: randomProduct.name,
-      brand: randomBrand,
-      servingSize: randomProduct.serving,
-      servingsPerContainer: Math.floor(Math.random() * 10) + 1,
-      calories: randomProduct.cal,
-      protein: randomProduct.protein,
-      carbs: randomProduct.carbs,
-      fat: randomProduct.fat,
-      fiber: randomProduct.fiber,
-      sodium: Math.floor(Math.random() * 200),
-    };
   };
 
   // Check for existing session on app start
@@ -597,13 +698,42 @@ export default function App() {
     }
   };
 
-  const handleBarcodeScanned = (barcode: string) => {
+  const handleBarcodeScanned = async (barcode: string) => {
     setIsScanningBarcode(false);
+    setIsLookingUpBarcode(true);
     
-    // Look up product in database
-    const product = lookupBarcode(barcode);
-    if (product) {
-      setScannedProduct(product);
+    try {
+      // Look up product using Open Food Facts API
+      const product = await lookupBarcode(barcode);
+      
+      if (product) {
+        setScannedProduct(product);
+      } else {
+        Alert.alert(
+          'Product Not Found',
+          `The product with barcode ${barcode} was not found in the Open Food Facts database. You can still add it manually.`,
+          [
+            {
+              text: 'OK',
+              style: 'default',
+            },
+          ]
+        );
+      }
+    } catch (error) {
+      console.error('Error looking up barcode:', error);
+      Alert.alert(
+        'Error',
+        'Failed to look up product. Please check your internet connection and try again.',
+        [
+          {
+            text: 'OK',
+            style: 'default',
+          },
+        ]
+      );
+    } finally {
+      setIsLookingUpBarcode(false);
     }
   };
 
@@ -664,6 +794,7 @@ export default function App() {
   const handleCancel = () => {
     setIsCapturing(false);
     setIsScanningBarcode(false);
+    setIsLookingUpBarcode(false);
     setAnalyzingImage(null);
     setDetectedFoods([]);
     setScannedProduct(null);
@@ -824,6 +955,17 @@ export default function App() {
                 onBarcodeScanned={handleBarcodeScanned}
                 onCancel={handleCancel}
               />
+            ) : isLookingUpBarcode ? (
+              <Card style={styles.logCard}>
+                <ActivityIndicator size="large" color="#3b82f6" style={styles.loadingIndicator} />
+                <Text style={styles.logTitle}>Looking up product...</Text>
+                <Text style={styles.logDescription}>
+                  Searching Open Food Facts database
+                </Text>
+                <Button variant="outline" onPress={handleCancel} style={{ marginTop: 16 }}>
+                  <Text>Cancel</Text>
+                </Button>
+              </Card>
             ) : scannedProduct ? (
               <ScrollView style={styles.productDetailsContainer}>
                 <Card style={styles.productCard}>
@@ -1128,6 +1270,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logIcon: {
+    marginBottom: 16,
+  },
+  loadingIndicator: {
     marginBottom: 16,
   },
   logTitle: {
