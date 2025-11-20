@@ -30,18 +30,20 @@ export function Login({ onLogin, onNavigateToSignup, onBack }: LoginProps) {
     setLoading(true);
     setError('');
     
-    // Check against hardcoded credentials
-    const result = authService.login(email, password);
-    
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      // Use Supabase authentication
+      const result = await authService.signIn(email, password);
       
       if (result.success && result.user) {
         onLogin(email, password, result.user.name, result.user.plan);
       } else {
         setError(result.message || 'Invalid credentials');
       }
-    }, 500);
+    } catch (err: any) {
+      setError(err.message || 'An error occurred during login');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

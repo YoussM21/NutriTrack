@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { 
   View, 
@@ -10,11 +10,14 @@ import {
   Alert, 
   Image,
   ActivityIndicator,
-  Dimensions
+  Dimensions,
+  Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Login } from './auth/Login';
 import { Signup } from './auth/Signup';
+import { authService } from './services/authService';
+import { nutritionService, DailyStats, WeeklyData } from './services/nutritionService';
 import { NutritionDashboard } from './dashboard/NutritionDashboard';
 import { CameraCapture } from './meal-logging/CameraCapture';
 import { FoodDetectionResults } from './meal-logging/FoodDetectionResults';
@@ -100,6 +103,7 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authView, setAuthView] = useState<'login' | 'signup'>('login');
   const [user, setUser] = useState<UserData | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
 
   // App state
   const [activeTab, setActiveTab] = useState('log');
@@ -115,7 +119,17 @@ export default function App() {
     imageUrl?: string;
   } | null>(null);
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
-  const [meals, setMeals] = useState<Meal[]>([
+  const [meals, setMeals] = useState<Meal[]>([]);
+  const [dailyStats, setDailyStats] = useState<DailyStats | null>(null);
+  const [weeklyData, setWeeklyData] = useState<WeeklyData[]>([]);
+  const [loading, setLoading] = useState(false);
+  
+  // Filter today's meals
+  const today = new Date().toISOString().split('T')[0];
+  const todayMeals = meals.filter(meal => meal.date === today);
+  
+  // Mock meals for initial development (kept for reference, not used when connected)
+  const mockMeals: Meal[] = [
     {
       id: '1',
       imageUrl: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzYWxhZCUyMGJvd2x8ZW58MXx8fHwxNzU5OTM0NzA2fDA&ixlib=rb-4.1.0&q=80&w=1080',
@@ -205,31 +219,30 @@ export default function App() {
         vitaminB12: 180,
       }
     },
-  ]);
+  ];
 
-  // Mock AI food detection
-  const mockFoodDetection = (imageUrl: string): DetectedFood[] => {
-    const mockFoods = [
-      { name: 'Grilled Chicken Breast', portion: '150g', calories: 248, protein: 47, carbs: 0, fat: 6, confidence: 0.92 },
-      { name: 'Brown Rice', portion: '1 cup', calories: 216, protein: 5, carbs: 45, fat: 2, confidence: 0.88 },
-      { name: 'Steamed Broccoli', portion: '1 cup', calories: 55, protein: 4, carbs: 11, fat: 1, confidence: 0.85 },
-      { name: 'Mixed Green Salad', portion: '2 cups', calories: 35, protein: 2, carbs: 7, fat: 0, confidence: 0.79 },
-    ];
-    
-    // Randomly select 2-4 items
-    const numItems = Math.floor(Math.random() * 3) + 2;
-    const selectedFoods = mockFoods
-      .sort(() => Math.random() - 0.5)
-      .slice(0, numItems)
-      .map((food, index) => ({ ...food, id: `food-${Date.now()}-${index}` }));
-    
-    return selectedFoods;
+  // Food detection (mock implementation)
+  // TODO: Replace with Supabase-based food recognition or manual entry
+  const detectFoodInImage = async (imageUrl: string): Promise<DetectedFood[]> => {
+    try {
+      const { foodRecognitionService } = await import('./services/foodRecognitionService');
+      const foods = await foodRecognitionService.detectFood(imageUrl);
+      return foods;
+    } catch (error: any) {
+      console.error('Error detecting food:', error);
+      Alert.alert(
+        'Detection Error',
+        'Could not detect food in the image. Please try again.',
+        [{ text: 'OK' }]
+      );
+      return [];
+    }
   };
 
   // Mock barcode lookup database
   const mockBarcodeDatabase: Record<string, Product> = {
     '012345678901': {
-      barcode: '012345678901',
+    barcode: '012345678901',
       name: 'Organic Whole Grain Oats',
       brand: 'Nature\'s Best',
       servingSize: '1/2 cup (40g)',
@@ -259,10 +272,10 @@ export default function App() {
       barcode: '013579246801',
       name: 'Protein Bar - Chocolate Peanut',
       brand: 'FitBar',
-      servingSize: '1 bar (60g)',
+    servingSize: '1 bar (60g)',
       servingsPerContainer: 1,
-      calories: 200,
-      protein: 20,
+    calories: 200,
+    protein: 20,
       carbs: 22,
       fat: 7,
       fiber: 3,
@@ -303,111 +316,285 @@ export default function App() {
     };
   };
 
-  // Auth handlers
-  const handleLogin = (email: string, password: string, name: string, plan: 'free' | 'pro' | 'premium') => {
-    // Mock login - in production, this would call an API
-    setUser({
-      name,
-      email,
-      plan,
+  // Check for existing session on app start
+  useEffect(() => {
+    checkSession();
+    
+    // Listen for auth state changes
+    const { data: { subscription } } = authService.onAuthStateChange((user) => {
+      if (user) {
+        loadUserProfile(user.id);
+      } else {
+        setIsAuthenticated(false);
+        setUser(null);
+      }
     });
-    setIsAuthenticated(true);
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const checkSession = async () => {
+    try {
+      const session = await authService.getSession();
+      if (session?.user) {
+        await loadUserProfile(session.user.id);
+        setIsAuthenticated(true);
+      }
+    } catch (error) {
+      console.error('Error checking session:', error);
+    }
   };
 
-  const handleSignup = (email: string, password: string, name: string, plan: 'free' | 'pro' | 'premium') => {
-    // Mock signup - in production, this would call an API
-    setUser({
-      name,
-      email,
-      plan,
-    });
-    setIsAuthenticated(true);
+  const loadUserProfile = async (userId: string) => {
+    try {
+      const profile = await authService.getProfile(userId);
+      if (profile) {
+        setUser({
+          name: profile.full_name,
+          email: profile.email,
+          plan: profile.subscription_plan,
+        });
+        setUserId(userId);
+        setIsAuthenticated(true);
+        // Load user data from Supabase
+        await loadUserData(userId);
+      }
+    } catch (error) {
+      console.error('Error loading profile:', error);
+    }
+  };
+
+  // Load all user data from Supabase
+  const loadUserData = async (userId: string) => {
+    try {
+      setLoading(true);
+      
+      // Load today's meals
+      const todayMeals = await nutritionService.getTodayMeals(userId);
+      
+      // Convert Supabase meals to app Meal format
+      const appMeals: Meal[] = todayMeals.map(meal => ({
+        id: meal.id || '',
+        imageUrl: meal.image_url || 'https://via.placeholder.com/400',
+        time: new Date(meal.consumed_at || new Date()).toLocaleTimeString('en-US', { 
+          hour: '2-digit', 
+          minute: '2-digit' 
+        }),
+        foods: [meal.food_name],
+        calories: meal.calories || 0,
+        protein: meal.protein || 0,
+        carbs: meal.carbs || 0,
+        fat: meal.fat || 0,
+        date: new Date(meal.consumed_at || new Date()).toISOString().split('T')[0],
+        detailedNutrition: {
+          calories: meal.calories || 0,
+          protein: meal.protein || 0,
+          carbs: meal.carbs || 0,
+          fat: meal.fat || 0,
+          fiber: meal.fiber || 0,
+          sodium: meal.sodium || 0,
+        },
+      }));
+      
+      setMeals(appMeals);
+      
+      // Load daily stats
+      const stats = await nutritionService.getDailyStats(userId);
+      setDailyStats(stats);
+      
+      // Load weekly data
+      const weekly = await nutritionService.getWeeklyData(userId);
+      setWeeklyData(weekly);
+      
+    } catch (error) {
+      console.error('Error loading user data:', error);
+      Alert.alert('Error', 'Failed to load your data. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Auth handlers
+  const handleLogin = async (email: string, password: string, name: string, plan: 'free' | 'pro' | 'premium') => {
+    // User is already logged in via authService in Login component
+    const currentUser = await authService.getCurrentUser();
+    if (currentUser) {
+      setUser({
+        name,
+        email,
+        plan,
+      });
+      setUserId(currentUser.id);
+      setIsAuthenticated(true);
+      // Load user data from Supabase
+      await loadUserData(currentUser.id);
+    }
+  };
+
+  const handleSignup = async (email: string, password: string, name: string, plan: 'free' | 'pro' | 'premium') => {
+    // User is already signed up via authService in Signup component
+    const currentUser = await authService.getCurrentUser();
+    if (currentUser) {
+      setUser({
+        name,
+        email,
+        plan,
+      });
+      setUserId(currentUser.id);
+      setIsAuthenticated(true);
+      // Load user data from Supabase (should be empty for new user)
+      await loadUserData(currentUser.id);
+    }
   };
 
   const handleSignOut = () => {
-    Alert.alert(
-      'Sign Out',
-      'Are you sure you want to sign out?',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Sign Out',
-          onPress: () => {
-            setIsAuthenticated(false);
-            setUser(null);
-            setActiveTab('log');
-            setIsCapturing(false);
-            setIsScanningBarcode(false);
-            setAnalyzingImage(null);
-            setDetectedFoods([]);
-            setScannedProduct(null);
-            setConfirmingMeal(null);
+    console.log('handleSignOut called');
+    
+    const performSignOut = async () => {
+      console.log('Sign out confirmed');
+      try {
+        // Sign out from Supabase
+        console.log('Calling authService.signOut()');
+        await authService.signOut();
+        console.log('Sign out successful');
+        
+        // Clear all state
+        setIsAuthenticated(false);
+        setUser(null);
+        setUserId(null);
+        setMeals([]);
+        setDailyStats(null);
+        setWeeklyData([]);
+        setActiveTab('log');
+        setAuthView('login'); // Reset to login screen
+        setIsCapturing(false);
+        setIsScanningBarcode(false);
+        setAnalyzingImage(null);
+        setDetectedFoods([]);
+        setScannedProduct(null);
+        setConfirmingMeal(null);
+        setSelectedMeal(null);
+        console.log('State cleared, should show login screen');
+      } catch (error: any) {
+        Alert.alert('Error', 'Failed to sign out. Please try again.');
+      }
+    };
+
+      Alert.alert(
+        'Sign Out',
+        'Are you sure you want to sign out?',
+        [
+          {
+            text: 'Cancel',
+            style: 'cancel',
+            onPress: () => console.log('Sign out cancelled'),
           },
-          style: 'destructive',
-        },
-      ]
-    );
+          {
+            text: 'Sign Out',
+            style: 'destructive',
+            onPress: performSignOut,
+          },
+        ],
+        { cancelable: true }
+      );
   };
 
-  const handleImageCaptured = (imageUrl: string) => {
+  const handleImageCaptured = async (imageUrl: string) => {
     setAnalyzingImage(imageUrl);
     setIsCapturing(false);
+    setLoading(true);
     
-    // Simulate AI processing
-    setTimeout(() => {
-      const foods = mockFoodDetection(imageUrl);
+    try {
+      // Use real AI food detection
+      const foods = await detectFoodInImage(imageUrl);
+      
+      if (foods.length === 0) {
+        Alert.alert(
+          'No Food Detected',
+          'Could not detect food in the image. Please try again with a clearer photo.',
+          [{ text: 'OK', onPress: () => {
+            setAnalyzingImage(null);
+            setIsCapturing(true);
+          }}]
+        );
+        return;
+      }
+      
       setDetectedFoods(foods);
-    }, 1500);
+    } catch (error: any) {
+      console.error('Food detection error:', error);
+      Alert.alert(
+        'Detection Failed',
+        error.message || 'Failed to detect food in image. Please try again.',
+        [{ text: 'OK', onPress: () => {
+          setAnalyzingImage(null);
+          setIsCapturing(true);
+        }}]
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSaveMeal = (foods: DetectedFood[]) => {
-    const totalNutrition = foods.reduce(
-      (acc, food) => ({
-        calories: acc.calories + food.calories,
-        protein: acc.protein + food.protein,
-        carbs: acc.carbs + food.carbs,
-        fat: acc.fat + food.fat,
-      }),
-      { calories: 0, protein: 0, carbs: 0, fat: 0 }
-    );
-    // Generate estimated detailed nutrition based on macros
-    const detailedNutrition: DetailedNutrition = {
-      ...totalNutrition,
-      fiber: Math.round(totalNutrition.carbs * 0.15),
-      sugar: Math.round(totalNutrition.carbs * 0.2),
-      saturatedFat: Math.round(totalNutrition.fat * 0.3),
-      transFat: 0,
-      cholesterol: Math.round(totalNutrition.protein * 2),
-      sodium: Math.round(totalNutrition.calories * 0.5),
-      potassium: Math.round(totalNutrition.calories * 1.5),
-      vitaminA: Math.floor(Math.random() * 60) + 10,
-      vitaminC: Math.floor(Math.random() * 80) + 20,
-      calcium: Math.floor(Math.random() * 20) + 5,
-      iron: Math.floor(Math.random() * 25) + 5,
-      vitaminD: Math.floor(Math.random() * 30) + 2,
-    };
+  const handleSaveMeal = async (foods: DetectedFood[]) => {
+    if (!userId) {
+      Alert.alert('Error', 'You must be logged in to save meals');
+      return;
+    }
 
-    const newMeal: Meal = {
-      id: `meal-${Date.now()}`,
-      imageUrl: analyzingImage!,
-      time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-      foods: foods.map(f => f.name),
-      ...totalNutrition,
-      date: new Date().toISOString().split('T')[0],
-      detailedNutrition,
-    };
+    try {
+      const totalNutrition = foods.reduce(
+        (acc, food) => ({
+          calories: acc.calories + food.calories,
+          protein: acc.protein + food.protein,
+          carbs: acc.carbs + food.carbs,
+          fat: acc.fat + food.fat,
+        }),
+        { calories: 0, protein: 0, carbs: 0, fat: 0 }
+      );
 
-    setMeals([newMeal, ...meals]);
-    setAnalyzingImage(null);
-    setDetectedFoods([]);
-    setActiveTab('history');
+      // Save meal to Supabase
+      const mealName = foods.map(f => f.name).join(', ');
+      const savedMeal = await nutritionService.addMeal(userId, {
+        food_name: mealName,
+        calories: totalNutrition.calories,
+        protein: totalNutrition.protein,
+        carbs: totalNutrition.carbs,
+        fat: totalNutrition.fat,
+        fiber: Math.round(totalNutrition.carbs * 0.15),
+        sodium: Math.round(totalNutrition.calories * 0.5),
+        meal_type: 'lunch', // You can add meal type selection later
+        image_url: analyzingImage || undefined,
+      });
+
+      // Refresh user data after saving
+      await loadUserData(userId);
+
+      setAnalyzingImage(null);
+      setDetectedFoods([]);
+      setActiveTab('history');
+      
+      Alert.alert('Success', 'Meal saved successfully!');
+    } catch (error: any) {
+      console.error('Error saving meal:', error);
+      Alert.alert('Error', error.message || 'Failed to save meal. Please try again.');
+    }
   };
 
-  const handleDeleteMeal = (id: string) => {
-    setMeals(meals.filter(m => m.id !== id));
+  const handleDeleteMeal = async (id: string) => {
+    if (!userId) return;
+
+    try {
+      await nutritionService.deleteMeal(id);
+      // Refresh user data after deletion
+      await loadUserData(userId);
+      Alert.alert('Success', 'Meal deleted successfully!');
+    } catch (error: any) {
+      console.error('Error deleting meal:', error);
+      Alert.alert('Error', error.message || 'Failed to delete meal. Please try again.');
+    }
   };
 
   const handleBarcodeScanned = (barcode: string) => {
@@ -441,37 +628,37 @@ export default function App() {
     setScannedProduct(null);
   };
 
-  const handleMealConfirm = (nutrition: DetailedNutrition, mealName: string) => {
-    // Generate full detailed nutrition
-    const detailedNutrition: DetailedNutrition = {
-      ...nutrition,
-      saturatedFat: nutrition.saturatedFat || Math.round(nutrition.fat * 0.35),
-      transFat: 0,
-      cholesterol: Math.round(nutrition.protein * 1.5),
-      potassium: Math.round(nutrition.calories * 1.2),
-      vitaminA: Math.floor(Math.random() * 40) + 5,
-      vitaminC: Math.floor(Math.random() * 30) + 5,
-      calcium: Math.floor(Math.random() * 25) + 5,
-      iron: Math.floor(Math.random() * 20) + 5,
-      vitaminD: Math.floor(Math.random() * 25) + 2,
-    };
+  const handleMealConfirm = async (nutrition: DetailedNutrition, mealName: string) => {
+    if (!userId) {
+      Alert.alert('Error', 'You must be logged in to save meals');
+      return;
+    }
 
-    const newMeal: Meal = {
-      id: `meal-${Date.now()}`,
-      imageUrl: confirmingMeal?.imageUrl || 'https://images.unsplash.com/photo-1517697471339-4aa32003c11a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwYWNrYWdlZCUyMGZvb2QlMjBwcm9kdWN0fGVufDF8fHx8MTc2MDAzOTAyMHww&ixlib=rb-4.1.0&q=80&w=1080',
-      time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-      foods: [mealName],
-      calories: nutrition.calories,
-      protein: nutrition.protein,
-      carbs: nutrition.carbs,
-      fat: nutrition.fat,
-      date: new Date().toISOString().split('T')[0],
-      detailedNutrition,
-    };
+    try {
+      // Save meal to Supabase
+      const savedMeal = await nutritionService.addMeal(userId, {
+        food_name: mealName,
+        calories: nutrition.calories,
+        protein: nutrition.protein,
+        carbs: nutrition.carbs,
+        fat: nutrition.fat,
+        fiber: nutrition.fiber || Math.round(nutrition.carbs * 0.15),
+        sodium: nutrition.sodium || Math.round(nutrition.calories * 0.5),
+        meal_type: 'lunch', // You can add meal type selection later
+        image_url: confirmingMeal?.imageUrl || undefined,
+      });
 
-    setMeals([newMeal, ...meals]);
-    setConfirmingMeal(null);
-    setActiveTab('history');
+      // Refresh user data after saving
+      await loadUserData(userId);
+
+      setConfirmingMeal(null);
+      setActiveTab('history');
+      
+      Alert.alert('Success', 'Meal saved successfully!');
+    } catch (error: any) {
+      console.error('Error saving meal:', error);
+      Alert.alert('Error', error.message || 'Failed to save meal. Please try again.');
+    }
   };
 
   const handleCancel = () => {
@@ -483,63 +670,45 @@ export default function App() {
     setConfirmingMeal(null);
   };
 
-  // Calculate daily stats
-  const today = new Date().toISOString().split('T')[0];
-  const todayMeals = meals.filter(m => m.date === today);
-  const dailyConsumed = todayMeals.reduce(
-    (acc, meal) => ({
-      calories: acc.calories + meal.calories,
-      protein: acc.protein + meal.protein,
-      carbs: acc.carbs + meal.carbs,
-      fat: acc.fat + meal.fat,
-    }),
-    { calories: 0, protein: 0, carbs: 0, fat: 0 }
-  );
-
-  const dailyStats = {
-    consumed: dailyConsumed,
-    goals: {
-      calories: 2200,
-      protein: 150,
-      carbs: 250,
-      fat: 70,
-    },
-    expenditure: 2400, // Mock expenditure from activity tracking
+  // Use state variables from Supabase, with fallback values if not loaded yet
+  const currentDailyStats = dailyStats || {
+    consumed: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+    goals: { calories: 2000, protein: 150, carbs: 250, fat: 65 },
+    expenditure: 450,
   };
 
-  // Weekly data for charts
-  const weeklyData = [
-    { day: 'Mon', calories: 2100, expenditure: 2300 },
-    { day: 'Tue', calories: 1950, expenditure: 2500 },
-    { day: 'Wed', calories: 2300, expenditure: 2200 },
-    { day: 'Thu', calories: 2050, expenditure: 2400 },
-    { day: 'Fri', calories: 2200, expenditure: 2350 },
-    { day: 'Sat', calories: 1850, expenditure: 2100 },
-    { day: 'Sun', calories: dailyConsumed.calories, expenditure: dailyStats.expenditure },
+  const currentWeeklyData = weeklyData.length > 0 ? weeklyData : [
+    { day: 'Mon', calories: 0, expenditure: 450 },
+    { day: 'Tue', calories: 0, expenditure: 450 },
+    { day: 'Wed', calories: 0, expenditure: 450 },
+    { day: 'Thu', calories: 0, expenditure: 450 },
+    { day: 'Fri', calories: 0, expenditure: 450 },
+    { day: 'Sat', calories: 0, expenditure: 450 },
+    { day: 'Sun', calories: 0, expenditure: 450 },
   ];
 
   // Show auth screens if not authenticated
   if (!isAuthenticated) {
     if (authView === 'login') {
-      return (
-        <>
-          <StatusBar style="auto" />
-          <Login
-            onLogin={handleLogin}
+    return (
+      <>
+        <StatusBar style="auto" />
+        <Login
+          onLogin={handleLogin}
             onNavigateToSignup={() => setAuthView('signup')}
-          />
-        </>
-      );
+        />
+      </>
+    );
     } else {
-      return (
-        <>
-          <StatusBar style="auto" />
-          <Signup
-            onSignup={handleSignup}
+    return (
+      <>
+        <StatusBar style="auto" />
+        <Signup
+          onSignup={handleSignup}
             onNavigateToLogin={() => setAuthView('login')}
-          />
-        </>
-      );
+        />
+      </>
+    );
     }
   }
 
@@ -559,7 +728,7 @@ export default function App() {
       <ScrollView style={styles.mainContent} contentContainerStyle={styles.mainContentContainer}>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <View style={styles.tabsList}>
-            <TouchableOpacity
+        <TouchableOpacity 
               onPress={() => setActiveTab('log')}
               style={[styles.tabTrigger, activeTab === 'log' && styles.tabTriggerActive]}
               activeOpacity={0.7}
@@ -590,8 +759,8 @@ export default function App() {
             >
               <Ionicons name="person" size={20} color={activeTab === 'profile' ? '#030213' : '#717182'} />
               <Text style={[styles.tabLabel, activeTab === 'profile' && styles.tabLabelActive]}>Profile</Text>
-            </TouchableOpacity>
-          </View>
+        </TouchableOpacity>
+      </View>
 
           {/* Log Tab */}
           <TabsContent value="log">
@@ -614,7 +783,7 @@ export default function App() {
                     <Text style={styles.recentMealsTitle}>Recent Meals</Text>
                     <View style={styles.recentMealsList}>
                       {todayMeals.slice(0, 3).map(meal => (
-                        <TouchableOpacity 
+      <TouchableOpacity 
                           key={meal.id} 
                           onPress={() => setActiveTab('history')}
                           activeOpacity={0.7}
@@ -635,7 +804,7 @@ export default function App() {
                               </View>
                             </View>
                           </Card>
-                        </TouchableOpacity>
+      </TouchableOpacity>
                       ))}
                     </View>
                   </View>
@@ -678,7 +847,7 @@ export default function App() {
                       <Text style={styles.productServingSize}>
                         {scannedProduct.servingSize}
                       </Text>
-                    </View>
+          </View>
                   </View>
                 </Card>
 
@@ -717,7 +886,7 @@ export default function App() {
                 </View>
               </ScrollView>
             ) : isCapturing ? (
-              <CameraCapture 
+              <CameraCapture
                 onImageCaptured={handleImageCaptured}
                 onBarcodeMode={() => {
                   setIsCapturing(false);
@@ -755,7 +924,20 @@ export default function App() {
 
           {/* Dashboard Tab */}
           <TabsContent value="dashboard">
-            <NutritionDashboard dailyStats={dailyStats} weeklyData={weeklyData} />
+            {loading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color="#030213" />
+                <Text style={styles.loadingText}>Loading your stats...</Text>
+              </View>
+            ) : (
+              <NutritionDashboard 
+                dailyStats={currentDailyStats}
+                weeklyData={currentWeeklyData}
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="dashboard">
+            <NutritionDashboard dailyStats={currentDailyStats} weeklyData={currentWeeklyData} />
           </TabsContent>
 
           {/* Profile Tab */}
@@ -767,11 +949,11 @@ export default function App() {
                     <Text style={styles.profileAvatarText}>
                       {user?.name.slice(0, 2).toUpperCase()}
                     </Text>
-                  </View>
+          </View>
                   <View style={styles.profileInfo}>
                     <Text style={styles.profileName}>{user?.name}</Text>
                     <Text style={styles.profileEmail}>{user?.email}</Text>
-                  </View>
+        </View>
                 </View>
                 
                 <View style={styles.profileDetails}>
@@ -783,7 +965,9 @@ export default function App() {
                   </View>
                   <View style={styles.profileDetailRow}>
                     <Text style={styles.profileDetailLabel}>Daily Calorie Goal</Text>
-                    <Text style={styles.profileDetailValue}>2,200 kcal</Text>
+                    <Text style={styles.profileDetailValue}>
+                      {dailyStats?.goals.calories.toLocaleString() || '2,000'} kcal
+                    </Text>
                   </View>
                   <View style={styles.profileDetailRow}>
                     <Text style={styles.profileDetailLabel}>Activity Level</Text>
@@ -801,15 +985,21 @@ export default function App() {
                 <View style={styles.macroGoalsList}>
                   <View style={styles.macroGoalRow}>
                     <Text style={styles.macroGoalLabel}>Protein</Text>
-                    <Text style={styles.macroGoalValue}>150g per day</Text>
+                    <Text style={styles.macroGoalValue}>
+                      {dailyStats?.goals.protein || 150}g per day
+                    </Text>
                   </View>
                   <View style={styles.macroGoalRow}>
                     <Text style={styles.macroGoalLabel}>Carbohydrates</Text>
-                    <Text style={styles.macroGoalValue}>250g per day</Text>
+                    <Text style={styles.macroGoalValue}>
+                      {dailyStats?.goals.carbs || 250}g per day
+                    </Text>
                   </View>
                   <View style={styles.macroGoalRow}>
                     <Text style={styles.macroGoalLabel}>Fat</Text>
-                    <Text style={styles.macroGoalValue}>70g per day</Text>
+                    <Text style={styles.macroGoalValue}>
+                      {dailyStats?.goals.fat || 65}g per day
+                    </Text>
                   </View>
                 </View>
               </Card>
@@ -826,13 +1016,16 @@ export default function App() {
                   <Button variant="ghost" style={styles.settingsButton}>
                     <Text style={styles.settingsButtonText}>Privacy & Data</Text>
                   </Button>
-                  <Button 
-                    variant="ghost" 
-                    style={StyleSheet.flatten([styles.settingsButton, styles.signOutButton])}
-                    onPress={handleSignOut}
+                  <TouchableOpacity
+                    style={[styles.settingsButton, styles.signOutButton]}
+                    onPress={() => {
+                      console.log('Sign out button pressed');
+                      handleSignOut();
+                    }}
+                    activeOpacity={0.7}
                   >
-                    <Text style={StyleSheet.flatten([styles.settingsButtonText, styles.signOutButtonText])}>Sign Out</Text>
-                  </Button>
+                    <Text style={[styles.settingsButtonText, styles.signOutButtonText]}>Sign Out</Text>
+                  </TouchableOpacity>
                 </View>
               </Card>
             </ScrollView>
@@ -1220,6 +1413,37 @@ const styles = StyleSheet.create({
   },
   signOutButtonText: {
     color: '#d4183d',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 14,
+    color: '#717182',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  emptyIcon: {
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 8,
+    color: '#030213',
+  },
+  emptyDescription: {
+    fontSize: 14,
+    color: '#717182',
+    textAlign: 'center',
   },
   // Floating Action Button
   fab: {

@@ -54,22 +54,24 @@ export function Signup({ onSignup, onNavigateToLogin, onBack }: SignupProps) {
     setStep('subscription');
   };
 
-  const handleSubscriptionSubmit = () => {
+  const handleSubscriptionSubmit = async () => {
     setLoading(true);
     setError('');
     
-    // Check against hardcoded auth service
-    const result = authService.signup(email, password, name, selectedPlan);
-    
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      // Use Supabase authentication
+      const result = await authService.signUp(email, password, name, selectedPlan);
       
       if (result.success) {
         onSignup(email, password, name, selectedPlan);
       } else {
         setError(result.message || 'Signup failed');
       }
-    }, 500);
+    } catch (err: any) {
+      setError(err.message || 'An error occurred during signup');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const plans: Plan[] = [
