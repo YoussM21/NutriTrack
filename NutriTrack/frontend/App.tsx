@@ -1109,57 +1109,7 @@ const styles = StyleSheet.create({
     color: '#717182',
     textAlign: 'center',
   },
-  // History Tab Styles - Commented Out
-  // historyContent: {
-  //   padding: 16,
-  // },
-  // historyTitle: {
-  //   fontSize: 20,
-  //   fontWeight: '600',
-  //   marginBottom: 16,
-  //   color: '#030213',
-  // },
-  // mealsList: {
-  //   gap: 12,
-  // },
-  // mealCard: {
-  //   padding: 16,
-  // },
-  // mealCardContent: {
-  //   flexDirection: 'row',
-  //   gap: 12,
-  //   alignItems: 'center',
-  // },
-  // mealCardImage: {
-  //   width: 64,
-  //   height: 64,
-  //   borderRadius: 8,
-  // },
-  // mealCardInfo: {
-  //   flex: 1,
-  // },
-  // mealCardFoods: {
-  //   fontSize: 16,
-  //   fontWeight: '500',
-  //   marginBottom: 4,
-  //   color: '#030213',
-  // },
-  // mealCardTime: {
-  //   fontSize: 14,
-  //   color: '#717182',
-  // },
-  // mealCardCalories: {
-  //   alignItems: 'flex-end',
-  // },
-  // mealCardCaloriesValue: {
-  //   fontSize: 18,
-  //   fontWeight: '600',
-  //   color: '#030213',
-  // },
-  // mealCardCaloriesLabel: {
-  //   fontSize: 12,
-  //   color: '#717182',
-  // },
+
   // Profile Tab Styles
   profileContent: {
     padding: 16,
@@ -1279,7 +1229,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',

@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
   summaryCard: {
     padding: 16,
     marginBottom: 16,
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#000000',
   },
   summaryHeader: {
     flexDirection: 'row',

@@ -143,7 +143,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
             const barHeight = (item.value / maxValue) * chartHeight;
             return (
               <View key={index} style={styles.barChartGroup}>
-                <View style={styles.barChartBars}>
+                <View style={styles.barChartBarsContainer}>
                   <View
                     style={[
                       styles.barChartBar,
@@ -154,7 +154,9 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                     ]}
                   />
                 </View>
-                <Text style={styles.barChartLabel}>{item.name}</Text>
+                <Text style={styles.barChartLabel} numberOfLines={1}>
+                  {item.name}
+                </Text>
                 <Text style={styles.barChartValue}>{item.value.toFixed(0)}%</Text>
               </View>
             );
@@ -167,17 +169,17 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
   return (
     <Modal
       visible={true}
-      animationType="slide"
+      animationType="fade"
       transparent={true}
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <ScrollView
-            style={styles.scrollView}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-          >
+        <ScrollView
+          style={styles.scrollContainer}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.modalContent}>
             <Card style={styles.card}>
               {/* Header */}
               <View style={styles.headerContainer}>
@@ -189,8 +191,9 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                 <TouchableOpacity
                   onPress={onClose}
                   style={styles.closeButton}
+                  activeOpacity={0.7}
                 >
-                  <Ionicons name="close" size={24} color="#030213" />
+                  <Ionicons name="close" size={20} color="#030213" />
                 </TouchableOpacity>
                 <View style={styles.headerGradient}>
                   <Text style={styles.headerTitle}>{meal.foods.join(', ')}</Text>
@@ -202,14 +205,20 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
 
               <View style={styles.content}>
                 <Tabs defaultValue="facts">
-                  <TabsList>
-                    <TabsTrigger value="facts">Nutrition Facts</TabsTrigger>
-                    <TabsTrigger value="macros">Macros</TabsTrigger>
-                    <TabsTrigger value="micros">Micronutrients</TabsTrigger>
+                  <TabsList style={styles.tabsList}>
+                    <TabsTrigger value="facts" style={styles.tabTrigger}>
+                      Nutrition Facts
+                    </TabsTrigger>
+                    <TabsTrigger value="macros" style={styles.tabTrigger}>
+                      Macros
+                    </TabsTrigger>
+                    <TabsTrigger value="micros" style={styles.tabTrigger}>
+                      Micronutrients
+                    </TabsTrigger>
                   </TabsList>
 
                   {/* Nutrition Facts Tab */}
-                  <TabsContent value="facts" style={[styles.tabContent, { marginTop: 16 }]}>
+                  <TabsContent value="facts" style={styles.tabContent}>
                     <Card style={styles.nutritionFactsCard}>
                       <View style={styles.nutritionFactsContent}>
                         <Text style={styles.nutritionFactsTitle}>Nutrition Facts</Text>
@@ -308,31 +317,31 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                                 <Text style={styles.microLabel}>
                                   Vitamin D {nutrition.vitaminD}mcg
                                 </Text>
-                                <Text>{nutrition.vitaminD}%</Text>
+                                <Text style={styles.microValue}>{nutrition.vitaminD}%</Text>
                               </View>
                             )}
                             {nutrition.calcium !== undefined && (
-                              <View style={styles.microRow}>
+                              <View style={[styles.microRow, styles.microRowWithBorder]}>
                                 <Text style={styles.microLabel}>
                                   Calcium {nutrition.calcium}mg
                                 </Text>
-                                <Text>{nutrition.calcium}%</Text>
+                                <Text style={styles.microValue}>{nutrition.calcium}%</Text>
                               </View>
                             )}
                             {nutrition.iron !== undefined && (
-                              <View style={styles.microRow}>
+                              <View style={[styles.microRow, styles.microRowWithBorder]}>
                                 <Text style={styles.microLabel}>
                                   Iron {nutrition.iron}mg
                                 </Text>
-                                <Text>{nutrition.iron}%</Text>
+                                <Text style={styles.microValue}>{nutrition.iron}%</Text>
                               </View>
                             )}
                             {nutrition.potassium !== undefined && (
-                              <View style={styles.microRow}>
+                              <View style={[styles.microRow, styles.microRowWithBorder]}>
                                 <Text style={styles.microLabel}>
                                   Potassium {nutrition.potassium}mg
                                 </Text>
-                                <Text>{dailyValues.potassium.toFixed(0)}%</Text>
+                                <Text style={styles.microValue}>{dailyValues.potassium.toFixed(0)}%</Text>
                               </View>
                             )}
                           </View>
@@ -348,17 +357,19 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
 
                     <Card style={styles.infoCard}>
                       <View style={styles.infoContent}>
-                        <Ionicons name="information-circle" size={20} color="#030213" style={{ marginRight: 12 }} />
-                        <Text style={styles.infoText}>
-                          This nutritional information is estimated based on AI detection and may not be 100% accurate. 
-                          Actual values may vary based on specific brands and preparation methods.
-                        </Text>
+                        <Ionicons name="information-circle" size={20} color="#030213" style={{ marginRight: 8, marginTop: 2 }} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.infoText}>
+                            This nutritional information is estimated based on AI detection and may not be 100% accurate. 
+                            Actual values may vary based on specific brands and preparation methods.
+                          </Text>
+                        </View>
                       </View>
                     </Card>
                   </TabsContent>
 
                   {/* Macros Tab */}
-                  <TabsContent value="macros" style={[styles.tabContent, { marginTop: 16 }]}>
+                  <TabsContent value="macros" style={styles.tabContent}>
                     <Card style={styles.macroCard}>
                       <Text style={styles.sectionTitle}>Macronutrient Distribution</Text>
                       <View style={styles.chartContainer}>
@@ -367,12 +378,12 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                     </Card>
 
                     <View style={styles.macroGrid}>
-                      {macroPercentages.map((macro, index) => (
-                        <Card key={macro.name} style={[styles.macroCard, { borderTopWidth: 4, borderTopColor: macro.color, marginRight: index < macroPercentages.length - 1 ? 12 : 0 }]}>
-                          <Text style={styles.macroLabel}>{macro.name}</Text>
-                          <Text style={styles.macroValue}>{macro.grams}g</Text>
-                          <Text style={styles.macroPercentage}>{macro.percentage}%</Text>
-                          <Text style={styles.macroCalories}>{macro.value} kcal</Text>
+                      {macroPercentages.map((macro) => (
+                        <Card key={macro.name} style={StyleSheet.flatten([styles.macroItemCard, { borderTopWidth: 4, borderTopColor: macro.color }])}>
+                          <Text style={styles.macroItemLabel}>{macro.name}</Text>
+                          <Text style={styles.macroItemValue}>{macro.grams}g</Text>
+                          <Text style={styles.macroItemPercentage}>{macro.percentage}%</Text>
+                          <Text style={styles.macroItemCalories}>{macro.value} kcal</Text>
                         </Card>
                       ))}
                     </View>
@@ -380,9 +391,9 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                     <Card style={styles.progressCard}>
                       <Text style={styles.progressTitle}>Daily Value Progress</Text>
                       <View style={styles.progressList}>
-                        <View style={[styles.progressItem, { marginBottom: 16 }]}>
+                        <View style={styles.progressItem}>
                           <View style={styles.progressHeader}>
-                            <Text>Protein</Text>
+                            <Text style={styles.progressHeaderText}>Protein</Text>
                             <Text style={styles.progressValue}>
                               {nutrition.protein}g / 50g
                             </Text>
@@ -392,9 +403,9 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                             {dailyValues.protein.toFixed(0)}% of daily value
                           </Text>
                         </View>
-                        <View style={[styles.progressItem, { marginBottom: 16 }]}>
+                        <View style={styles.progressItem}>
                           <View style={styles.progressHeader}>
-                            <Text>Carbohydrates</Text>
+                            <Text style={styles.progressHeaderText}>Carbohydrates</Text>
                             <Text style={styles.progressValue}>
                               {nutrition.carbs}g / 275g
                             </Text>
@@ -404,9 +415,9 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                             {dailyValues.carbs.toFixed(0)}% of daily value
                           </Text>
                         </View>
-                        <View style={[styles.progressItem, { marginBottom: 0 }]}>
+                        <View style={styles.progressItem}>
                           <View style={styles.progressHeader}>
-                            <Text>Total Fat</Text>
+                            <Text style={styles.progressHeaderText}>Total Fat</Text>
                             <Text style={styles.progressValue}>
                               {nutrition.fat}g / 78g
                             </Text>
@@ -421,7 +432,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                   </TabsContent>
 
                   {/* Micronutrients Tab */}
-                  <TabsContent value="micros" style={[styles.tabContent, { marginTop: 16 }]}>
+                  <TabsContent value="micros" style={styles.tabContent}>
                     {microData.length > 0 ? (
                       <>
                         <Card style={styles.microCard}>
@@ -433,7 +444,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
 
                         <View style={styles.microGrid}>
                           {nutrition.vitaminD !== undefined && (
-                            <Card style={[styles.microItemCard, { marginRight: 12, marginBottom: 12 }]}>
+                            <Card style={styles.microItemCard}>
                               <Text style={styles.microItemLabel}>Vitamin D</Text>
                               <Text style={styles.microItemValue}>{nutrition.vitaminD}mcg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
@@ -442,7 +453,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                             </Card>
                           )}
                           {nutrition.calcium !== undefined && (
-                            <Card style={[styles.microItemCard, { marginRight: 12, marginBottom: 12 }]}>
+                            <Card style={styles.microItemCard}>
                               <Text style={styles.microItemLabel}>Calcium</Text>
                               <Text style={styles.microItemValue}>{nutrition.calcium}mg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
@@ -451,7 +462,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                             </Card>
                           )}
                           {nutrition.iron !== undefined && (
-                            <Card style={[styles.microItemCard, { marginRight: 12, marginBottom: 12 }]}>
+                            <Card style={styles.microItemCard}>
                               <Text style={styles.microItemLabel}>Iron</Text>
                               <Text style={styles.microItemValue}>{nutrition.iron}mg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
@@ -460,7 +471,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                             </Card>
                           )}
                           {nutrition.potassium !== undefined && (
-                            <Card style={[styles.microItemCard, { marginRight: 12, marginBottom: 12 }]}>
+                            <Card style={styles.microItemCard}>
                               <Text style={styles.microItemLabel}>Potassium</Text>
                               <Text style={styles.microItemValue}>{nutrition.potassium}mg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
@@ -469,7 +480,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                             </Card>
                           )}
                           {nutrition.vitaminA !== undefined && (
-                            <Card style={[styles.microItemCard, { marginRight: 12, marginBottom: 12 }]}>
+                            <Card style={styles.microItemCard}>
                               <Text style={styles.microItemLabel}>Vitamin A</Text>
                               <Text style={styles.microItemValue}>{nutrition.vitaminA}mcg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
@@ -478,7 +489,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                             </Card>
                           )}
                           {nutrition.vitaminC !== undefined && (
-                            <Card style={[styles.microItemCard, { marginRight: 12, marginBottom: 12 }]}>
+                            <Card style={styles.microItemCard}>
                               <Text style={styles.microItemLabel}>Vitamin C</Text>
                               <Text style={styles.microItemValue}>{nutrition.vitaminC}mg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
@@ -501,8 +512,8 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                 </Tabs>
               </View>
             </Card>
-          </ScrollView>
-        </View>
+          </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -512,20 +523,19 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
   },
-  modalContent: {
-    width: SCREEN_WIDTH - 32,
-    maxHeight: '90%',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  scrollView: {
+  scrollContainer: {
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 32,
+    paddingVertical: 32,
+    paddingHorizontal: 16,
+    minHeight: '100%',
+  },
+  modalContent: {
+    maxWidth: 672, // max-w-2xl equivalent (42rem = 672px)
+    width: '100%',
+    alignSelf: 'center',
   },
   card: {
     overflow: 'hidden',
@@ -536,15 +546,15 @@ const styles = StyleSheet.create({
   },
   headerImage: {
     width: '100%',
-    height: '100%',
+    height: 192, // h-48 equivalent
   },
   closeButton: {
     position: 'absolute',
     top: 16,
     right: 16,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -575,8 +585,15 @@ const styles = StyleSheet.create({
   content: {
     padding: 24,
   },
+  tabsList: {
+    marginBottom: 16,
+  },
+  tabTrigger: {
+    flex: 1,
+  },
   tabContent: {
-    // marginTop handled inline
+    marginTop: 16,
+    gap: 16,
   },
   nutritionFactsCard: {
     borderWidth: 2,
@@ -584,7 +601,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   nutritionFactsContent: {
-    // gap handled by individual margins
+    gap: 8,
   },
   nutritionFactsTitle: {
     fontSize: 24,
@@ -597,6 +614,7 @@ const styles = StyleSheet.create({
   servingSize: {
     fontSize: 14,
     color: '#717182',
+    marginBottom: 8,
   },
   separator: {
     height: 1,
@@ -629,18 +647,20 @@ const styles = StyleSheet.create({
     color: '#717182',
   },
   nutritionList: {
-    // gap handled by individual margins
+    gap: 4,
   },
   nutritionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingTop: 8,
+    alignItems: 'center',
+    paddingTop: 4,
     borderTopWidth: 1,
     borderTopColor: '#030213',
   },
   nutritionRowIndented: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     paddingLeft: 16,
     paddingTop: 4,
   },
@@ -657,17 +677,23 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   microList: {
-    // gap handled by individual margins
+    gap: 4,
   },
   microRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingTop: 8,
+    alignItems: 'center',
+    paddingTop: 4,
+  },
+  microRowWithBorder: {
     borderTopWidth: 1,
     borderTopColor: '#030213',
-    fontSize: 12,
+    paddingTop: 8,
   },
   microLabel: {
+    fontSize: 12,
+  },
+  microValue: {
     fontSize: 12,
   },
   disclaimer: {
@@ -678,7 +704,6 @@ const styles = StyleSheet.create({
   infoCard: {
     backgroundColor: 'rgba(3, 2, 19, 0.05)',
     padding: 16,
-    marginTop: 16,
   },
   infoContent: {
     flexDirection: 'row',
@@ -688,9 +713,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: '#030213',
+    lineHeight: 20,
   },
   macroCard: {
     padding: 24,
+    marginBottom: 16,
   },
   sectionTitle: {
     fontSize: 18,
@@ -699,7 +726,7 @@ const styles = StyleSheet.create({
     color: '#030213',
   },
   chartContainer: {
-    minHeight: 200,
+    height: 256, // h-64 equivalent
     justifyContent: 'center',
   },
   macroChartContainer: {
@@ -746,49 +773,58 @@ const styles = StyleSheet.create({
   },
   macroGrid: {
     flexDirection: 'row',
-    marginTop: 16,
+    gap: 12,
+    marginBottom: 16,
   },
-  macroLabel: {
+  macroItemCard: {
+    flex: 1,
+    padding: 16,
+  },
+  macroItemLabel: {
     fontSize: 14,
     color: '#717182',
     marginBottom: 4,
   },
-  macroValue: {
+  macroItemValue: {
     fontSize: 24,
     fontWeight: '600',
     marginBottom: 4,
     color: '#030213',
   },
-  macroPercentage: {
+  macroItemPercentage: {
     fontSize: 14,
     color: '#717182',
     marginBottom: 4,
   },
-  macroCalories: {
+  macroItemCalories: {
     fontSize: 12,
     color: '#717182',
     marginTop: 4,
   },
   progressCard: {
     padding: 16,
-    marginTop: 16,
   },
   progressTitle: {
     fontSize: 16,
     fontWeight: '600',
-    marginBottom: 16,
+    marginBottom: 12,
     color: '#030213',
   },
   progressList: {
-    // gap handled by marginBottom on items
+    gap: 16,
   },
   progressItem: {
-    marginBottom: 16,
+    // Individual spacing handled by gap
   },
   progressHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 8,
+  },
+  progressHeaderText: {
+    fontSize: 14,
+    color: '#030213',
   },
   progressValue: {
     fontSize: 14,
@@ -804,6 +840,7 @@ const styles = StyleSheet.create({
   },
   microCard: {
     padding: 24,
+    marginBottom: 16,
   },
   barChartContainer: {
     width: '100%',
@@ -812,38 +849,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'flex-end',
-    marginBottom: 16,
+    height: 256, // h-64 equivalent
+    paddingHorizontal: 4,
   },
   barChartGroup: {
     flex: 1,
     alignItems: 'center',
-    marginHorizontal: 4,
+    justifyContent: 'flex-end',
+    marginHorizontal: 2,
+    minWidth: 0, // Allow flex shrinking
   },
-  barChartBars: {
+  barChartBarsContainer: {
     width: '100%',
-    height: '100%',
-    justifyContent: 'center',
+    height: 200,
+    justifyContent: 'flex-end',
     alignItems: 'center',
+    marginBottom: 8,
   },
   barChartBar: {
-    width: '80%',
+    width: '70%',
+    maxWidth: 40,
     borderRadius: 4,
     minHeight: 4,
   },
   barChartLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#717182',
-    marginTop: 8,
+    textAlign: 'center',
+    marginTop: 4,
+    width: '100%',
   },
   barChartValue: {
     fontSize: 10,
     color: '#717182',
-    marginTop: 4,
+    marginTop: 2,
+    textAlign: 'center',
+    width: '100%',
   },
   microGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginTop: 16,
+    gap: 12,
   },
   microItemCard: {
     flex: 1,

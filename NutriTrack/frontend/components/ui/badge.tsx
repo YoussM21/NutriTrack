@@ -68,13 +68,39 @@ export function Badge({ children, variant = "default", className, style, ...prop
   const badgeStyle = getBadgeStyles(variant);
   const textStyle = getBadgeTextStyles(variant);
 
+  // Check if children is already a Text component
+  const isTextComponent = React.isValidElement(children) && children.type === Text;
+
+  // Helper to safely convert children to string for display
+  const getDisplayContent = (): React.ReactNode => {
+    if (children == null) {
+      return null;
+    }
+
+    if (isTextComponent) {
+      // If children is already a Text component, clone it and merge styles
+      return React.cloneElement(children as React.ReactElement<any>, {
+        style: [textStyle, (children as React.ReactElement<any>).props.style],
+      });
+    }
+
+    // Convert undefined/null values to empty string to avoid React Native errors
+    const safeChildren = React.Children.map(children, (child) => {
+      if (child == null) {
+        return '';
+      }
+      if (typeof child === 'boolean') {
+        return '';
+      }
+      return child;
+    });
+
+    return <Text style={textStyle}>{safeChildren}</Text>;
+  };
+
   return (
     <View style={cn(badgeStyle, style)} {...props}>
-      {typeof children === "string" ? (
-        <Text style={textStyle}>{children}</Text>
-      ) : (
-        children
-      )}
+      {getDisplayContent()}
     </View>
   );
 }
