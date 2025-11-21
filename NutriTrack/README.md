@@ -20,14 +20,6 @@ npm install
 npm start
 ```
 
-### Backend
-
-```bash
-cd backend
-npx expo prebuild
-npx expo start
-```
-
 ## Features
 
 - User authentication (Login/Signup)
