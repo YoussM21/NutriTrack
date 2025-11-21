@@ -65,10 +65,12 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
     carbs: ((nutrition.carbs / 275) * 100),
     fiber: ((nutrition.fiber || 0) / 28) * 100,
     protein: ((nutrition.protein / 50) * 100),
-    vitaminD: nutrition.vitaminD || 0,
-    calcium: nutrition.calcium || 0,
-    iron: nutrition.iron || 0,
+    vitaminD: ((nutrition.vitaminD || 0) / 20) * 100, // 20 mcg daily value
+    calcium: ((nutrition.calcium || 0) / 1000) * 100, // 1000 mg daily value
+    iron: ((nutrition.iron || 0) / 18) * 100, // 18 mg daily value
     potassium: ((nutrition.potassium || 0) / 4700) * 100,
+    vitaminA: ((nutrition.vitaminA || 0) / 900) * 100, // 900 mcg RAE daily value
+    vitaminC: ((nutrition.vitaminC || 0) / 90) * 100, // 90 mg daily value
   };
 
   // Macro distribution for pie chart
@@ -84,14 +86,14 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
     percentage: ((item.value / totalCalories) * 100).toFixed(1)
   }));
 
-  // Micronutrients data for bar chart
+  // Micronutrients data for bar chart (using percentages for consistency)
   const microData = [
-    { name: 'Vit D', value: nutrition.vitaminD || 0 },
-    { name: 'Calcium', value: nutrition.calcium || 0 },
-    { name: 'Iron', value: nutrition.iron || 0 },
+    { name: 'Vit D', value: dailyValues.vitaminD },
+    { name: 'Calcium', value: dailyValues.calcium },
+    { name: 'Iron', value: dailyValues.iron },
     { name: 'Potassium', value: dailyValues.potassium },
-    { name: 'Vit A', value: nutrition.vitaminA || 0 },
-    { name: 'Vit C', value: nutrition.vitaminC || 0 },
+    { name: 'Vit A', value: dailyValues.vitaminA },
+    { name: 'Vit C', value: dailyValues.vitaminC },
   ].filter(item => item.value > 0);
 
   // Simple macro visualization component
@@ -317,7 +319,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                                 <Text style={styles.microLabel}>
                                   Vitamin D {nutrition.vitaminD}mcg
                                 </Text>
-                                <Text style={styles.microValue}>{nutrition.vitaminD}%</Text>
+                                <Text style={styles.microValue}>{dailyValues.vitaminD.toFixed(0)}%</Text>
                               </View>
                             )}
                             {nutrition.calcium !== undefined && (
@@ -325,7 +327,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                                 <Text style={styles.microLabel}>
                                   Calcium {nutrition.calcium}mg
                                 </Text>
-                                <Text style={styles.microValue}>{nutrition.calcium}%</Text>
+                                <Text style={styles.microValue}>{dailyValues.calcium.toFixed(0)}%</Text>
                               </View>
                             )}
                             {nutrition.iron !== undefined && (
@@ -333,7 +335,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                                 <Text style={styles.microLabel}>
                                   Iron {nutrition.iron}mg
                                 </Text>
-                                <Text style={styles.microValue}>{nutrition.iron}%</Text>
+                                <Text style={styles.microValue}>{dailyValues.iron.toFixed(0)}%</Text>
                               </View>
                             )}
                             {nutrition.potassium !== undefined && (
@@ -448,7 +450,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                               <Text style={styles.microItemLabel}>Vitamin D</Text>
                               <Text style={styles.microItemValue}>{nutrition.vitaminD}mcg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
-                                {nutrition.vitaminD}% DV
+                                {dailyValues.vitaminD.toFixed(0)}% DV
                               </Badge>
                             </Card>
                           )}
@@ -457,7 +459,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                               <Text style={styles.microItemLabel}>Calcium</Text>
                               <Text style={styles.microItemValue}>{nutrition.calcium}mg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
-                                {nutrition.calcium}% DV
+                                {dailyValues.calcium.toFixed(0)}% DV
                               </Badge>
                             </Card>
                           )}
@@ -466,7 +468,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                               <Text style={styles.microItemLabel}>Iron</Text>
                               <Text style={styles.microItemValue}>{nutrition.iron}mg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
-                                {nutrition.iron}% DV
+                                {dailyValues.iron.toFixed(0)}% DV
                               </Badge>
                             </Card>
                           )}
@@ -484,7 +486,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                               <Text style={styles.microItemLabel}>Vitamin A</Text>
                               <Text style={styles.microItemValue}>{nutrition.vitaminA}mcg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
-                                {nutrition.vitaminA}% DV
+                                {dailyValues.vitaminA.toFixed(0)}% DV
                               </Badge>
                             </Card>
                           )}
@@ -493,7 +495,7 @@ export function DetailedNutritionReport({ meal, onClose }: DetailedNutritionRepo
                               <Text style={styles.microItemLabel}>Vitamin C</Text>
                               <Text style={styles.microItemValue}>{nutrition.vitaminC}mg</Text>
                               <Badge variant="outline" style={styles.microBadge}>
-                                {nutrition.vitaminC}% DV
+                                {dailyValues.vitaminC.toFixed(0)}% DV
                               </Badge>
                             </Card>
                           )}

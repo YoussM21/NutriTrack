@@ -166,7 +166,7 @@ export function FoodDetectionResults({
         </View>
         <View style={styles.flex1}>
           <Button onPress={() => onSave(foods)}>
-            Save Meal
+            Continue
           </Button>
         </View>
       </View>

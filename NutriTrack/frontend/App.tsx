@@ -476,28 +476,48 @@ export default function App() {
       const todayMeals = await nutritionService.getTodayMeals(userId);
       
       // Convert Supabase meals to app Meal format
-      const appMeals: Meal[] = todayMeals.map(meal => ({
-        id: meal.id || '',
-        imageUrl: meal.image_url || 'https://via.placeholder.com/400',
-        time: new Date(meal.consumed_at || new Date()).toLocaleTimeString('en-US', { 
-          hour: '2-digit', 
-          minute: '2-digit' 
-        }),
-        foods: [meal.food_name],
-        calories: meal.calories || 0,
-        protein: meal.protein || 0,
-        carbs: meal.carbs || 0,
-        fat: meal.fat || 0,
-        date: new Date(meal.consumed_at || new Date()).toISOString().split('T')[0],
-        detailedNutrition: {
-          calories: meal.calories || 0,
-          protein: meal.protein || 0,
-          carbs: meal.carbs || 0,
-          fat: meal.fat || 0,
-          fiber: meal.fiber || 0,
-          sodium: meal.sodium || 0,
-        },
-      }));
+      const appMeals: Meal[] = todayMeals.map(meal => {
+        // Estimate micronutrients if not available (fallback values)
+        // These are rough estimates based on typical food composition
+        const calories = meal.calories || 0;
+        const protein = meal.protein || 0;
+        const carbs = meal.carbs || 0;
+        const fat = meal.fat || 0;
+        const fiber = meal.fiber || 0;
+        const sodium = meal.sodium || 0;
+
+        return {
+          id: meal.id || '',
+          imageUrl: meal.image_url || 'https://via.placeholder.com/400',
+          time: new Date(meal.consumed_at || new Date()).toLocaleTimeString('en-US', { 
+            hour: '2-digit', 
+            minute: '2-digit' 
+          }),
+          foods: [meal.food_name],
+          calories,
+          protein,
+          carbs,
+          fat,
+          date: new Date(meal.consumed_at || new Date()).toISOString().split('T')[0],
+          detailedNutrition: {
+            calories,
+            protein,
+            carbs,
+            fat,
+            fiber: fiber || Math.round(carbs * 0.15 * 10) / 10,
+            sodium: sodium || Math.round(calories * 0.5),
+            // Estimated micronutrients (conservative, realistic estimates based on typical food composition)
+            // These are rough approximations - actual values vary significantly by food type
+            // For a typical 500-calorie meal, these would roughly be: 50-100mg calcium, 2-4mg iron, 200-350mg potassium, etc.
+            calcium: Math.max(10, Math.round(protein * 3 + carbs * 0.3)), // mg, typical 10-100mg per serving (dairy/fish higher)
+            iron: Math.max(0.5, Math.round(protein * 0.4 + calories * 0.01)), // mg, typical 0.5-4mg per serving (daily value 18mg)
+            potassium: Math.max(50, Math.round(protein * 6 + carbs * 1.2)), // mg, typical 50-350mg per serving (daily value 4700mg)
+            vitaminD: Math.max(0, Math.round(fat * 0.15)), // mcg, very low in most foods, 0-3mcg typical (daily value 20mcg)
+            vitaminA: Math.max(0, Math.round(carbs * 0.4)), // mcg, 0-80mcg typical for non-veggie meals (daily value 900mcg)
+            vitaminC: Math.max(0, Math.round(carbs * 0.2)), // mg, 0-25mg typical for non-fruit meals (daily value 90mg)
+          },
+        };
+      });
       
       setMeals(appMeals);
       
@@ -639,49 +659,43 @@ export default function App() {
     }
   };
 
-  const handleSaveMeal = async (foods: DetectedFood[]) => {
-    if (!userId) {
-      Alert.alert('Error', 'You must be logged in to save meals');
-      return;
-    }
+  const handleSaveMeal = (foods: DetectedFood[]) => {
+    // Instead of directly saving, show confirmation screen for editing
+    const totalNutrition = foods.reduce(
+      (acc, food) => ({
+        calories: acc.calories + food.calories,
+        protein: acc.protein + food.protein,
+        carbs: acc.carbs + food.carbs,
+        fat: acc.fat + food.fat,
+      }),
+      { calories: 0, protein: 0, carbs: 0, fat: 0 }
+    );
 
-    try {
-      const totalNutrition = foods.reduce(
-        (acc, food) => ({
-          calories: acc.calories + food.calories,
-          protein: acc.protein + food.protein,
-          carbs: acc.carbs + food.carbs,
-          fat: acc.fat + food.fat,
-        }),
-        { calories: 0, protein: 0, carbs: 0, fat: 0 }
-      );
+    // Create meal name from detected foods
+    const mealName = foods.map(f => f.name).join(', ');
 
-      // Save meal to Supabase
-      const mealName = foods.map(f => f.name).join(', ');
-      const savedMeal = await nutritionService.addMeal(userId, {
-        food_name: mealName,
+    // Calculate estimated fiber and sodium (user can edit these)
+    const estimatedFiber = Math.round(totalNutrition.carbs * 0.15 * 10) / 10;
+    const estimatedSodium = Math.round(totalNutrition.calories * 0.5);
+
+    // Set confirming meal with total nutrition for editing
+    setConfirmingMeal({
+      name: mealName,
+      servings: 1, // Default to 1 serving, user can edit if needed
+      nutrition: {
         calories: totalNutrition.calories,
-        protein: totalNutrition.protein,
-        carbs: totalNutrition.carbs,
-        fat: totalNutrition.fat,
-        fiber: Math.round(totalNutrition.carbs * 0.15),
-        sodium: Math.round(totalNutrition.calories * 0.5),
-        meal_type: 'lunch', // You can add meal type selection later
-        image_url: analyzingImage || undefined,
-      });
+        protein: Math.round(totalNutrition.protein * 10) / 10,
+        carbs: Math.round(totalNutrition.carbs * 10) / 10,
+        fat: Math.round(totalNutrition.fat * 10) / 10,
+        fiber: estimatedFiber,
+        sodium: estimatedSodium,
+      },
+      imageUrl: analyzingImage || undefined,
+    });
 
-      // Refresh user data after saving
-      await loadUserData(userId);
-
-      setAnalyzingImage(null);
-      setDetectedFoods([]);
-      setActiveTab('history');
-      
-      Alert.alert('Success', 'Meal saved successfully!');
-    } catch (error: any) {
-      console.error('Error saving meal:', error);
-      Alert.alert('Error', error.message || 'Failed to save meal. Please try again.');
-    }
+    // Clear detecting states - confirmation screen will handle the rest
+    setAnalyzingImage(null);
+    setDetectedFoods([]);
   };
 
   const handleDeleteMeal = async (id: string) => {
@@ -1077,9 +1091,6 @@ export default function App() {
                 weeklyData={currentWeeklyData}
               />
             )}
-          </TabsContent>
-          <TabsContent value="dashboard">
-            <NutritionDashboard dailyStats={currentDailyStats} weeklyData={currentWeeklyData} />
           </TabsContent>
 
           {/* Profile Tab */}
